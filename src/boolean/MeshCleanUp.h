@@ -10,6 +10,7 @@ namespace vimcube::boolean
     {
         vimcube::geometry::Mesh mesh;
         uint32_t mergedVerticesNum = 0;
+        std::vector<uint32_t> remap;
     };
 
     struct RemoveDegenerateResult

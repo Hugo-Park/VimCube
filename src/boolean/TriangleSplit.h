@@ -13,6 +13,7 @@ namespace vimcube::boolean
     };
 
     TriangleSplitResult computeTriangleSplit(const vimcube::geometry::Triangle& t, const vimcube::geometry::Line3d& l);
+    TriangleSplitResult computeTriangleSplit(const vimcube::geometry::Triangle& t, const std::vector<vimcube::geometry::Line3d>& lList);
 }
 
 #endif

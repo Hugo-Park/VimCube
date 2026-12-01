@@ -111,6 +111,7 @@ namespace vimcube::boolean
         vimcube::geometry::Mesh newMesh(newFaces, newVertices, std::vector<vimcube::geometry::Edge>());
         newMesh.setEdgesByFaces();
         result.mesh = std::move(newMesh);
+        result.remap = remap;
         return result;
     }
 

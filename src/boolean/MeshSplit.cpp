@@ -1,0 +1,91 @@
+#include "MeshSplit.h"
+#include <cstdint>
+#include "GeometryUtils.h"
+#include "MeshCleanUp.h"
+#include "TriangleSplit.h"
+
+namespace vimcube::boolean
+{
+    namespace
+    {
+        /*
+            Function Name : assembleMeshFromTriangles
+            Parameters : const std::vector<vimcube::geometry::Triangle>& tList
+            Return Type : vimcube::geometry::Mesh
+            Description : Assemble mesh from triangles
+        */
+        vimcube::geometry::Mesh assembleMeshFromTriangles(const std::vector<vimcube::geometry::Triangle>& tList)
+        {
+            std::vector<vimcube::geometry::Vertex> vertices;
+            std::vector<vimcube::geometry::Face> faces;
+
+            uint32_t idx = 0;
+            for (const auto& t : tList)
+            {
+                vertices.push_back(vimcube::geometry::Vertex(t.p0));
+                vertices.push_back(vimcube::geometry::Vertex(t.p1));
+                vertices.push_back(vimcube::geometry::Vertex(t.p2));
+
+                faces.push_back(vimcube::geometry::Face(idx, idx + 1, idx + 2));
+                idx += 3;
+            }
+            vimcube::geometry::Mesh result(faces, vertices, std::vector<vimcube::geometry::Edge>());
+            result.setEdgesByFaces();
+            
+            return removeDegenerateTriangles(weldVertices(result).mesh).mesh;
+        }
+    }
+
+    /*
+        Function Name : computeMeshSplit
+        Parameters : const vimcube::geometry::Mesh& m, const std::vector<std::vector<vimcube::geometry::Line3d>>& linesPerFace
+        Return Type : MeshSplitResult
+        Description : Split a mesh by calling triangle split method
+    */
+    MeshSplitResult computeMeshSplit(const vimcube::geometry::Mesh& m, const std::vector<std::vector<vimcube::geometry::Line3d>>& linesPerFace)
+    {
+        MeshSplitResult result;
+        if (m.getFaces().size() != linesPerFace.size())
+        {
+            result.errorMessage = "number of faces is not same as number of lines";
+            return result;
+        }
+        std::vector<vimcube::geometry::Triangle> tList;
+        for (const auto& f : m.getFaces())
+        {
+            tList.push_back(getTriangleFromFace(m, f));
+        }
+
+        std::vector<vimcube::geometry::Triangle> tListSorted;
+        size_t i = 0;
+        for (const auto& t : tList)
+        {
+            uint32_t num = linesPerFace[i].size();
+            if (num == 0)
+            {
+                tListSorted.push_back(t);
+            }
+            else if (num == 1)
+            {
+                TriangleSplitResult r = computeTriangleSplit(t, linesPerFace[i][0]);
+                if (!r.errorMessage.empty())
+                {
+                    result.errorMessage = r.errorMessage;
+                    return result;
+                }
+                for (size_t j = 0; j < r.tList.size(); j++)
+                {
+                    tListSorted.push_back(r.tList[j]);
+                }
+            }
+            else if (num >= 2)
+            {
+                result.errorMessage = "Not supported yet";
+                return result;
+            }
+            i++;
+        }
+        result.mesh = assembleMeshFromTriangles(tListSorted);
+        return result;
+    }
+}

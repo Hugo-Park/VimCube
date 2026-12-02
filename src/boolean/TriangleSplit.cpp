@@ -199,6 +199,109 @@ namespace vimcube::boolean
             }
             return result;
         }
+
+        /*
+            Function Name : checkDirection
+            Parameters : const vimcube::geometry::Face& f, uint32_t u, uint32_t v
+            Return Type : bool
+            Description : Check winding direction: if u->v return true, if v->u return false
+        */
+        bool checkDirection(const vimcube::geometry::Face& f, uint32_t u, uint32_t v)
+        {
+            uint32_t uPos = 0;
+            std::array<uint32_t, 3> vList = {f.v0, f.v1, f.v2};
+            for (const auto& vIdx : vList)
+            {
+                if (u == vIdx)
+                {
+                    break;
+                }
+                uPos++;
+            }
+            if (v == vList[(uPos + 1) % 3])
+            {
+                return true;
+            }
+            return false;
+        }
+
+        /*
+            Function Name : tryFlipEdge
+            Parameters : std::vector<vimcube::geometry::Face>& fList, const std::vector<vimcube::geometry::Vertex>& vList, const std::pair<uint32_t, uint32_t>& flipTarget, const vimcube::geometry::Vector3d& normal
+            Return Type : bool
+            Description : Flip edge of faces with flip target indices
+        */
+        bool tryFlipEdge(std::vector<vimcube::geometry::Face>& fList, const std::vector<vimcube::geometry::Vertex>& vList, const std::pair<uint32_t, uint32_t>& flipTarget, const vimcube::geometry::Vector3d& normal)
+        {
+            std::array<vimcube::geometry::Face, 2> matchFaces;
+            std::array<uint32_t, 2> unrelatedVidx;
+            size_t faceIdx = 0;
+            std::array<size_t, 2> faceIdxToEdit;
+            size_t i = 0;
+            for (const auto& f : fList)
+            {
+                size_t ok = 0;
+                for (const auto& vidx : std::array<uint32_t, 3>{f.v0, f.v1, f.v2})
+                {
+                    if (vidx == flipTarget.first || vidx == flipTarget.second)
+                    {
+                        ok++;
+                        if (ok == 2)
+                        {
+                            matchFaces[i] = f;
+                            faceIdxToEdit[i] = faceIdx;
+                            i++;
+                            ok = 0;
+                        }
+                    }
+                }
+                faceIdx++;
+            }
+            if (i < 2) return false;
+
+            size_t j = 0;
+            for (const auto& f : matchFaces)
+            {
+                for (const auto& vidx : std::array<uint32_t, 3>{f.v0, f.v1, f.v2})
+                {
+                    if (vidx != flipTarget.first && vidx != flipTarget.second)
+                    {
+                        unrelatedVidx[j] = vidx;
+                        j++;
+                    }
+                }
+            }
+
+            // orient test
+            float test1 = orient(vList[flipTarget.first].position, vList[flipTarget.second].position, vList[unrelatedVidx[0]].position, normal);
+            float test2 = orient(vList[flipTarget.first].position, vList[flipTarget.second].position, vList[unrelatedVidx[1]].position, normal);
+            if (test1 * test2 >= 0) return false;
+
+            float test3 = orient(vList[unrelatedVidx[0]].position, vList[unrelatedVidx[1]].position, vList[flipTarget.first].position, normal);
+            float test4 = orient(vList[unrelatedVidx[0]].position, vList[unrelatedVidx[1]].position, vList[flipTarget.second].position, normal);
+            if (test3 * test4 < 0)
+            {
+                uint32_t c = std::numeric_limits<uint32_t>::max();
+                uint32_t d = std::numeric_limits<uint32_t>::max();
+
+                // check winding direction
+                if(checkDirection(matchFaces[0], flipTarget.first, flipTarget.second))
+                {
+                    c = unrelatedVidx[0];
+                    d = unrelatedVidx[1];
+                }
+                else
+                {
+                    c = unrelatedVidx[1];
+                    d = unrelatedVidx[0];
+                }
+
+                fList[faceIdxToEdit[0]] = vimcube::geometry::Face(flipTarget.first, d, c);
+                fList[faceIdxToEdit[1]] = vimcube::geometry::Face(d, flipTarget.second, c);
+                return true;
+            }
+            return false;
+        }
     }
 
     /*

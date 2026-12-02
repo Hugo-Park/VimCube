@@ -6,6 +6,8 @@
 #include "../utility/Math.h"
 #include <cstdint>
 #include <array>
+#include <vector>
+#include <utility>
 
 namespace vimcube::boolean
 {
@@ -15,7 +17,7 @@ namespace vimcube::boolean
             Function Name : insertPoint
             Parameters : const std::vector<vimcube::geometry::Triangle>& pieces, const vimcube::geometry::Point3d& p
             Return Type : std::vector<vimcube::geometry::Triangle>
-            Description : Retern new list of triangles by inserting points
+            Description : Return new list of triangles by inserting points
         */
         std::vector<vimcube::geometry::Triangle> insertPoint(const std::vector<vimcube::geometry::Triangle>& pieces, const vimcube::geometry::Point3d& p)
         {
@@ -44,6 +46,39 @@ namespace vimcube::boolean
                 }
             }
             return list;
+        }
+
+        /*
+            Function Name : isPointIdentical
+            Parameters : const vimcube::geometry::Point3d& a, const vimcube::geometry::Point3d& b
+            Return Type : bool
+            Description : Check if two points are identical
+        */
+        bool isPointIdentical(const vimcube::geometry::Point3d& a, const vimcube::geometry::Point3d& b)
+        {
+            return (vimcube::math::getDistance(a, b) <= EPSILON_WELD_DISTANCE);
+        }
+
+        /*
+            Function Name : isEdgeOfTriangles
+            Parameters : const std::vector<vimcube::geometry::Triangle>& tList, const std::pair<vimcube::geometry::Point3d, vimcube::geometry::Point3d>& pts
+            Return Type : bool
+            Description : Check if point is part of the edge of triangles
+        */
+        bool isEdgeOfTriangles(const std::vector<vimcube::geometry::Triangle>& tList, const std::pair<vimcube::geometry::Point3d, vimcube::geometry::Point3d>& pts)
+        {
+            for (const auto& t : tList)
+            {
+                std::array<vimcube::geometry::Point3d, 3> pList = { t.p0, t.p1, t.p2 };
+                for (size_t i = 0; i < 3; i++)
+                {
+                    if (isPointIdentical(pList[i], pts.first) && isPointIdentical(pList[(i + 2) % 3], pts.second))
+                        return true;
+                    if (isPointIdentical(pList[i], pts.second) && isPointIdentical(pList[(i + 2) % 3], pts.first))
+                        return true;
+                }
+            }
+            return false;
         }
     }
 
@@ -246,7 +281,7 @@ namespace vimcube::boolean
 
         vimcube::geometry::Mesh tempMesh(vertices, std::vector<vimcube::geometry::Edge>());
         WeldResult w = weldVertices(tempMesh);
-        std::vector<std::pair<uint32_t, uint32_t>> idxPairList;
+        std::vector<std::pair<uint32_t, uint32_t>> idxPairList;     // index pair only for normal lines
         for (const auto& k : normalLineIndexList)
         {
             if (w.remap[k * 2 + 3] == w.remap[k * 2 + 1 + 3]) continue;

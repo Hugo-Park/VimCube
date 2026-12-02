@@ -6,8 +6,10 @@
 #include "../utility/Math.h"
 #include <cstdint>
 #include <array>
+#include <limits>
 #include <vector>
 #include <utility>
+#include <optional>
 
 namespace vimcube::boolean
 {
@@ -79,6 +81,123 @@ namespace vimcube::boolean
                 }
             }
             return false;
+        }
+
+        /*
+            Function Name : getIdenticalVertexIndex
+            Parameters : const vimcube::geometry::Point3d& p, const std::vector<vimcube::geometry::Vertex>& vList
+            Return Type : uint32_t
+            Description : Get vertex index identical with target point(return uint32_t::max() if not found)
+        */
+        uint32_t getIdenticalVertexIndex(const vimcube::geometry::Point3d& p, const std::vector<vimcube::geometry::Vertex>& vList)
+        {
+            float bestDist = std::numeric_limits<float>::max();
+            vimcube::geometry::Vertex bestVertex({std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()});
+            size_t bestIdx = 0;
+
+            size_t i = 0;
+            for (const auto& v : vList)
+            {
+                float dist = vimcube::math::getDistance(p, v.position);
+                if (dist < bestDist)
+                {
+                    bestDist = dist;
+                    bestVertex = v;
+                    bestIdx = i;
+                }
+                i++;
+            }
+            if (bestVertex.position.x == std::numeric_limits<float>::max())
+            {
+                return std::numeric_limits<uint32_t>::max();
+            }
+            if (bestDist > EPSILON_WELD_DISTANCE)
+            {
+                return std::numeric_limits<uint32_t>::max();
+            }
+            return bestIdx;
+        }
+
+        /*
+            Function Name : convertTrianglesToFaces
+            Parameters : const std::vector<vimcube::geometry::Triangle>& tList, const std::vector<vimcube::geometry::Vertex>& vList
+            Return Type : std::optional<std::vector<vimcube::geometry::Face>>
+            Description : Convert triangles to faces
+        */
+        std::optional<std::vector<vimcube::geometry::Face>> convertTrianglesToFaces(const std::vector<vimcube::geometry::Triangle>& tList, const std::vector<vimcube::geometry::Vertex>& vList)
+        {
+            std::vector<vimcube::geometry::Face> faces;
+            for (const auto& t : tList)
+            {
+                std::array<uint32_t, 3> idxList;
+                size_t i = 0;
+                for (const auto& p : std::array<vimcube::geometry::Point3d, 3>{t.p0, t.p1, t.p2})
+                {
+                    idxList[i] = getIdenticalVertexIndex(p, vList);
+                    if (idxList[i] == std::numeric_limits<uint32_t>::max())
+                    {
+                        return std::nullopt;
+                    }
+                    i++;
+                }
+                faces.push_back(vimcube::geometry::Face(idxList[0], idxList[1], idxList[2]));
+            }
+            return faces;
+        }
+
+        /*
+            Function Name : orient
+            Parameters : const vimcube::geometry::Point3d& a, const vimcube::geometry::Point3d& b, const vimcube::geometry::Point3d& c, const vimcube::geometry::Vector3d& normal
+            Return Type : float
+            Description : Check crossing
+        */
+        float orient(const vimcube::geometry::Point3d& a, const vimcube::geometry::Point3d& b, const vimcube::geometry::Point3d& c, const vimcube::geometry::Vector3d& normal)
+        {
+            // ((b-a) x (c-a)) \dot n
+            return vimcube::math::dotProductVector3d(vimcube::math::crossProductVector3d(vimcube::math::subtractVector3d(vimcube::math::castToVector3d(b), vimcube::math::castToVector3d(a)), vimcube::math::subtractVector3d(vimcube::math::castToVector3d(c), vimcube::math::castToVector3d(a))), normal);
+        }
+
+        /*
+            Function Name : computeCrossingEdges
+            Parameters : const std::vector<vimcube::geometry::Face>& fList, const std::vector<vimcube::geometry::Vertex>& vList, const std::pair<uint32_t, uint32_t>& lineIdx, const vimcube::geometry::Vector3d& planeNormal
+            Return Type : std::vector<std::pair<uint32_t, uint32_t>>
+            Description : Get crossing edges
+        */
+        std::vector<std::pair<uint32_t, uint32_t>> computeCrossingEdges(const std::vector<vimcube::geometry::Face>& fList, const std::vector<vimcube::geometry::Vertex>& vList, const std::pair<uint32_t, uint32_t>& lineIdx, const vimcube::geometry::Vector3d& planeNormal)
+        {
+            std::vector<std::pair<uint32_t, uint32_t>> result;
+            std::set<std::pair<uint32_t, uint32_t>> edgeSet;
+
+            // construct set of edges
+            for (const auto& f : fList)
+            {
+                if (f.v0 > f.v1) edgeSet.insert({f.v1, f.v0});
+                else edgeSet.insert({f.v0, f.v1});
+
+                if (f.v1 > f.v2) edgeSet.insert({f.v2, f.v1});
+                else edgeSet.insert({f.v1, f.v2});
+
+                if (f.v2 > f.v0) edgeSet.insert({f.v0, f.v2});
+                else edgeSet.insert({f.v2, f.v0});
+            }
+
+            // excute crossing test
+            for (const auto& s : edgeSet)
+            {
+                if (s.first == lineIdx.first || s.first == lineIdx.second || s.second == lineIdx.first || s.second == lineIdx.second) continue;
+                float test1 = orient(vList[lineIdx.first].position, vList[lineIdx.second].position, vList[s.first].position, planeNormal);
+                float test2 = orient(vList[lineIdx.first].position, vList[lineIdx.second].position, vList[s.second].position, planeNormal);
+                if (test1 * test2 >= 0) continue;
+
+                float test3 = orient(vList[s.first].position, vList[s.second].position, vList[lineIdx.first].position, planeNormal);
+                float test4 = orient(vList[s.first].position, vList[s.second].position, vList[lineIdx.second].position, planeNormal);
+
+                if (test3 * test4 < 0)
+                {
+                    result.push_back({s.first, s.second});
+                }
+            }
+            return result;
         }
     }
 

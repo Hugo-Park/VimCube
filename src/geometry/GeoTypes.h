@@ -133,6 +133,7 @@ namespace vimcube::geometry {
         Point3d position;
         Vector3d normal;
 
+        Vertex() = default;
         Vertex(const Point3d& position) : position(position), normal(Vector3d(0.0f, 0.0f, 0.0f)) {};
         Vertex(const Point3d& position, const Vector3d& normal) : position(position), normal(normal) {};
     };

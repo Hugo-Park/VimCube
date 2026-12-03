@@ -1,15 +1,18 @@
 #include "TriangleSplit.h"
-#include <sys/types.h>
 #include "GeometryUtils.h"
 #include "MeshCleanUp.h"
 #include "Tolerance.h"
 #include "../utility/Math.h"
+#include <sys/types.h>
 #include <cstdint>
 #include <array>
 #include <limits>
 #include <vector>
 #include <utility>
 #include <optional>
+#include <deque>
+#include <set>
+#include <algorithm>
 
 namespace vimcube::boolean
 {
@@ -228,10 +231,10 @@ namespace vimcube::boolean
         /*
             Function Name : tryFlipEdge
             Parameters : std::vector<vimcube::geometry::Face>& fList, const std::vector<vimcube::geometry::Vertex>& vList, const std::pair<uint32_t, uint32_t>& flipTarget, const vimcube::geometry::Vector3d& normal
-            Return Type : bool
+            Return Type : std::optional<std::pair<uint32_t, uint32_t>>
             Description : Flip edge of faces with flip target indices
         */
-        bool tryFlipEdge(std::vector<vimcube::geometry::Face>& fList, const std::vector<vimcube::geometry::Vertex>& vList, const std::pair<uint32_t, uint32_t>& flipTarget, const vimcube::geometry::Vector3d& normal)
+        std::optional<std::pair<uint32_t, uint32_t>> tryFlipEdge(std::vector<vimcube::geometry::Face>& fList, const std::vector<vimcube::geometry::Vertex>& vList, const std::pair<uint32_t, uint32_t>& flipTarget, const vimcube::geometry::Vector3d& normal)
         {
             std::array<vimcube::geometry::Face, 2> matchFaces;
             std::array<uint32_t, 2> unrelatedVidx;
@@ -257,7 +260,7 @@ namespace vimcube::boolean
                 }
                 faceIdx++;
             }
-            if (i < 2) return false;
+            if (i < 2) return std::nullopt;
 
             size_t j = 0;
             for (const auto& f : matchFaces)
@@ -275,7 +278,7 @@ namespace vimcube::boolean
             // orient test
             float test1 = orient(vList[flipTarget.first].position, vList[flipTarget.second].position, vList[unrelatedVidx[0]].position, normal);
             float test2 = orient(vList[flipTarget.first].position, vList[flipTarget.second].position, vList[unrelatedVidx[1]].position, normal);
-            if (test1 * test2 >= 0) return false;
+            if (test1 * test2 >= 0) return std::nullopt;
 
             float test3 = orient(vList[unrelatedVidx[0]].position, vList[unrelatedVidx[1]].position, vList[flipTarget.first].position, normal);
             float test4 = orient(vList[unrelatedVidx[0]].position, vList[unrelatedVidx[1]].position, vList[flipTarget.second].position, normal);
@@ -298,9 +301,100 @@ namespace vimcube::boolean
 
                 fList[faceIdxToEdit[0]] = vimcube::geometry::Face(flipTarget.first, d, c);
                 fList[faceIdxToEdit[1]] = vimcube::geometry::Face(d, flipTarget.second, c);
-                return true;
+                return std::pair<uint32_t, uint32_t>(c,d);
+            }
+            return std::nullopt;
+        }
+
+        /*
+            Function Name : tryEnforceEdge
+            Parameters : std::vector<vimcube::geometry::Face>& fList, const std::vector<vimcube::geometry::Vertex>& vList, const std::pair<uint32_t, uint32_t>& lineIdx, const vimcube::geometry::Vector3d& normal
+            Return Type : bool
+            Description : Flip crossing edges until the line becomes an edge (return false if it fails, fList may be partially flipped)
+        */
+        bool tryEnforceEdge(std::vector<vimcube::geometry::Face>& fList, const std::vector<vimcube::geometry::Vertex>& vList, const std::pair<uint32_t, uint32_t>& lineIdx, const vimcube::geometry::Vector3d& normal)
+        {
+            std::deque<std::pair<uint32_t, uint32_t>> dq;
+            for (const auto& e : computeCrossingEdges(fList, vList, lineIdx, normal))
+            {
+                dq.push_back(e);
+            }
+
+            size_t loopLimit = 100 + fList.size() * fList.size();
+            size_t loopNum = 0;
+            while (!dq.empty())
+            {
+                if (loopNum >= loopLimit) return false;
+                loopNum++;
+
+                auto target = dq.front();
+                dq.pop_front();
+                auto test = tryFlipEdge(fList, vList, target, normal);
+                if (test == std::nullopt)
+                {
+                    dq.push_back(target);
+                }
+                else
+                {
+                    if (test->first == lineIdx.first || test->first == lineIdx.second || test->second == lineIdx.first || test->second == lineIdx.second) continue;
+
+                    // isCrossing test
+                    float t1 = orient(vList[test->first].position, vList[test->second].position, vList[lineIdx.first].position, normal);
+                    float t2 = orient(vList[test->first].position, vList[test->second].position, vList[lineIdx.second].position, normal);
+                    if (t1 * t2 >= 0) continue;
+
+                    float t3 = orient(vList[lineIdx.first].position, vList[lineIdx.second].position, vList[test->first].position, normal);
+                    float t4 = orient(vList[lineIdx.first].position, vList[lineIdx.second].position, vList[test->second].position, normal);
+                    if (t3 * t4 < 0) dq.push_back(*test);
+                }
+            }
+
+            size_t isOk = 0;
+            for (const auto& f : fList)
+            {
+                isOk = 0;
+                for (const auto& vIdx : std::array<uint32_t, 3>{f.v0, f.v1, f.v2})
+                {
+                    if (vIdx == lineIdx.first || vIdx == lineIdx.second)
+                    {
+                        isOk++;
+                        if (isOk == 2) return true;
+                    }
+                }
             }
             return false;
+        }
+
+        /*
+            Function Name : snapPointToTriangleEdge
+            Parameters : vimcube::geometry::Point3d& p, const vimcube::geometry::Triangle& t
+            Return Type : void
+            Description : Snap point to one of edge of triangle
+        */
+        void snapPointToTriangleEdge(vimcube::geometry::Point3d& p, const vimcube::geometry::Triangle& t)
+        {
+            std::array<vimcube::geometry::Point3d, 3> pList = {t.p0, t.p1, t.p2};
+            std::array<vimcube::geometry::Point3d, 3> projectResult;
+            std::array<float, 3> dists;
+
+            for (size_t i = 0; i < 3; i++)
+            {
+                vimcube::geometry::Vector3d a = vimcube::math::castToVector3d(pList[i]);
+                vimcube::geometry::Vector3d b = vimcube::math::castToVector3d(pList[(i + 1) % 3]);
+                vimcube::geometry::Vector3d pt = vimcube::math::castToVector3d(p);
+                float s = vimcube::math::dotProductVector3d(vimcube::math::subtractVector3d(pt, a), vimcube::math::subtractVector3d(b, a)) / vimcube::math::subtractVector3d(b, a).getSizeSquared();
+                s = std::clamp(s, 0.0f, 1.0f);
+
+                projectResult[i] = {a.x + s * (b.x - a.x), a.y + s * (b.y - a.y), a.z + s * (b.z - a.z)};
+                dists[i] = vimcube::math::getDistance(p, projectResult[i]);
+            }
+
+            auto it = std::min_element(dists.begin(), dists.end());
+            float minDist = *it;
+            if (minDist <= EPSILON_WELD_DISTANCE)
+            {
+                p = projectResult[it - dists.begin()];
+            }
         }
     }
 
@@ -407,12 +501,13 @@ namespace vimcube::boolean
         std::vector<vimcube::geometry::Vertex> vertices;
         std::vector<uint32_t> normalLineIndexList;
         uint32_t k = 0;
-        for (const auto& l : lList)
+        for (auto l : lList)
         {
+            snapPointToTriangleEdge(l.start, t);
+            snapPointToTriangleEdge(l.end, t);
             if (vimcube::math::getDistance(l.start, l.end) <= EPSILON_LINE_LENGTH)
             {
-                result.errorMessage = "Length of line is zero";
-                return result;
+                continue;
             }
 
             std::vector<TriangleLocationResult> locationResults;
@@ -516,7 +611,51 @@ namespace vimcube::boolean
         {
             pieces = insertPoint(pieces, v.position);
         }
-        result.tList = pieces;
+        auto faces = convertTrianglesToFaces(pieces, w.mesh.getVertices());
+        if (faces == std::nullopt)
+        {
+            result.errorMessage = "Cannot convert triangles to faces";
+            return result;
+        }
+
+        vimcube::geometry::Vector3d normal = getTriangleInfoFromPoints(t.p0, t.p1, t.p2).normal;
+        for (const auto& idxPair : idxPairList)
+        {
+            if(!tryEnforceEdge(*faces, w.mesh.getVertices(), idxPair, normal))
+            {
+                result.errorMessage = "Cannot flip edges";
+                return result;
+            }
+        }
+
+        std::vector<vimcube::geometry::Triangle> newTList;
+        for (const auto& idxPair : idxPairList)
+        {
+            bool found = false;
+            for (const auto& f : *faces)
+            {
+                size_t isOk = 0;
+                for (const auto& vIdx : std::array<uint32_t, 3>{f.v0, f.v1, f.v2})
+                {
+                    if (vIdx == idxPair.first || vIdx == idxPair.second)
+                    {
+                        isOk++;
+                        if (isOk == 2) found = true;
+                        if (found) break;
+                    }
+                }
+                if (found) break;
+            }
+            if (!found)
+            {
+                result.errorMessage = "Lines are not edges of triangles";
+                return result;
+            }
+        }
+        for (const auto& f : *faces)
+            newTList.push_back(getTriangleFromFace(w.mesh, f));
+
+        result.tList = std::move(newTList);
         return result;
     }
 }

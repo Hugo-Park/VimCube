@@ -1,5 +1,6 @@
 #include "MeshSplit.h"
 #include <cstdint>
+#include "Boolean.h"
 #include "GeometryUtils.h"
 #include "MeshCleanUp.h"
 #include "TriangleSplit.h"
@@ -65,27 +66,25 @@ namespace vimcube::boolean
             {
                 tListSorted.push_back(t);
             }
-            else if (num == 1)
+            else
             {
-                TriangleSplitResult r = computeTriangleSplit(t, linesPerFace[i][0]);
+                TriangleSplitResult r = computeTriangleSplit(t, linesPerFace[i]);
                 if (!r.errorMessage.empty())
                 {
                     result.errorMessage = r.errorMessage;
                     return result;
                 }
-                for (size_t j = 0; j < r.tList.size(); j++)
-                {
-                    tListSorted.push_back(r.tList[j]);
-                }
-            }
-            else if (num >= 2)
-            {
-                result.errorMessage = "Not supported yet";
-                return result;
+                tListSorted.insert(tListSorted.end(), r.tList.begin(), r.tList.end());
             }
             i++;
         }
-        result.mesh = assembleMeshFromTriangles(tListSorted);
+        vimcube::geometry::Mesh assembledMesh = assembleMeshFromTriangles(tListSorted);
+        if (!checkIsMeshClosed(assembledMesh).isClosed && checkIsMeshClosed(m).isClosed)
+        {
+            result.errorMessage = "Input mesh is closed, but output mesh is not closed";
+            return result;
+        }
+        result.mesh = std::move(assembledMesh);
         return result;
     }
 }

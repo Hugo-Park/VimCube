@@ -88,6 +88,7 @@ namespace vimcube::geometry {
         Vector3d() = default;
         Vector3d(float x, float y, float z) : x(x), y(y), z(z) {};
         float getSize() const { return sqrt(pow(x, 2) + pow(y, 2) + pow(z, 2)); }
+        float getSizeSquared() const { return pow(x, 2) + pow(y, 2) + pow(z, 2); }
     };
 
     /*

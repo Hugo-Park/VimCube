@@ -51,6 +51,32 @@ namespace vimcube::boolean
             result.errorMessage = "number of faces is not same as number of lines";
             return result;
         }
+
+        std::vector<vimcube::geometry::Vertex> vertices = m.getVertices();
+        for (const auto& lines : linesPerFace)
+        {
+            for (const auto& l : lines)
+            {
+                vertices.push_back(l.start);
+                vertices.push_back(l.end);
+            }
+        }
+        WeldResult w = weldVertices(vimcube::geometry::Mesh(vertices, std::vector<vimcube::geometry::Edge>()));
+
+        auto newLinesPerFace = linesPerFace;
+        size_t idx = m.getVertices().size();
+        for (auto& lines : newLinesPerFace)
+        {
+            for (auto& l : lines)
+            {
+                l.start = w.mesh.getVertices()[w.remap[idx]].position;
+                idx++;
+
+                l.end = w.mesh.getVertices()[w.remap[idx]].position;
+                idx++;
+            }
+        }
+
         std::vector<vimcube::geometry::Triangle> tList;
         for (const auto& f : m.getFaces())
         {
@@ -68,7 +94,7 @@ namespace vimcube::boolean
             }
             else
             {
-                TriangleSplitResult r = computeTriangleSplit(t, linesPerFace[i]);
+                TriangleSplitResult r = computeTriangleSplit(t, newLinesPerFace[i]);
                 if (!r.errorMessage.empty())
                 {
                     result.errorMessage = r.errorMessage;

@@ -13,6 +13,7 @@
 #include <deque>
 #include <set>
 #include <algorithm>
+#include <cmath>
 
 namespace vimcube::boolean
 {
@@ -298,6 +299,10 @@ namespace vimcube::boolean
                     c = unrelatedVidx[1];
                     d = unrelatedVidx[0];
                 }
+
+                float lenCD = vimcube::math::getDistance(vList[c].position, vList[d].position);
+                if (std::abs(test3 / lenCD) <= EPSILON_PLANE_DISTANCE || std::abs(test4 / lenCD) <= EPSILON_PLANE_DISTANCE)
+                    return std::nullopt;
 
                 fList[faceIdxToEdit[0]] = vimcube::geometry::Face(flipTarget.first, d, c);
                 fList[faceIdxToEdit[1]] = vimcube::geometry::Face(d, flipTarget.second, c);

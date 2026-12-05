@@ -20,41 +20,6 @@ namespace vimcube::boolean
     namespace
     {
         /*
-            Function Name : insertPoint
-            Parameters : const std::vector<vimcube::geometry::Triangle>& pieces, const vimcube::geometry::Point3d& p
-            Return Type : std::vector<vimcube::geometry::Triangle>
-            Description : Return new list of triangles by inserting points
-        */
-        std::vector<vimcube::geometry::Triangle> insertPoint(const std::vector<vimcube::geometry::Triangle>& pieces, const vimcube::geometry::Point3d& p)
-        {
-            std::vector<vimcube::geometry::Triangle> list;
-
-            for (const auto& t : pieces)
-            {
-                std::array<vimcube::geometry::Point3d, 3> pts = { t.p0, t.p1, t.p2 };
-
-                TriangleLocationResult r = classifyPointInTriangle(p, t);
-                if (r.location == TriangleLocation::EDGE)
-                {
-                    uint32_t i = r.index;
-                    list.push_back(vimcube::geometry::Triangle(pts[i], p, pts[(i + 2) % 3]));
-                    list.push_back(vimcube::geometry::Triangle(p, pts[(i + 1) % 3], pts[(i + 2) % 3]));
-                }
-                else if (r.location == TriangleLocation::INTERIOR)
-                {
-                    list.push_back(vimcube::geometry::Triangle(pts[0], pts[1], p));
-                    list.push_back(vimcube::geometry::Triangle(pts[1], pts[2], p));
-                    list.push_back(vimcube::geometry::Triangle(pts[2], pts[0], p));
-                }
-                else
-                {
-                    list.push_back(t);
-                }
-            }
-            return list;
-        }
-
-        /*
             Function Name : isPointIdentical
             Parameters : const vimcube::geometry::Point3d& a, const vimcube::geometry::Point3d& b
             Return Type : bool
@@ -63,6 +28,129 @@ namespace vimcube::boolean
         bool isPointIdentical(const vimcube::geometry::Point3d& a, const vimcube::geometry::Point3d& b)
         {
             return (vimcube::math::getDistance(a, b) <= EPSILON_WELD_DISTANCE);
+        }
+
+        /*
+            Function Name : orient
+            Parameters : const vimcube::geometry::Point3d& a, const vimcube::geometry::Point3d& b, const vimcube::geometry::Point3d& c, const vimcube::geometry::Vector3d& normal
+            Return Type : float
+            Description : Check crossing
+        */
+        float orient(const vimcube::geometry::Point3d& a, const vimcube::geometry::Point3d& b, const vimcube::geometry::Point3d& c, const vimcube::geometry::Vector3d& normal)
+        {
+            // ((b-a) x (c-a)) \dot n
+            return vimcube::math::dotProductVector3d(vimcube::math::crossProductVector3d(vimcube::math::subtractVector3d(vimcube::math::castToVector3d(b), vimcube::math::castToVector3d(a)), vimcube::math::subtractVector3d(vimcube::math::castToVector3d(c), vimcube::math::castToVector3d(a))), normal);
+        }
+
+        /*
+            Function Name : insertPoint
+            Parameters : const std::vector<vimcube::geometry::Triangle>& pieces, const vimcube::geometry::Point3d& p, const vimcube::geometry::Vector3d& normal
+            Return Type : std::vector<vimcube::geometry::Triangle>
+            Description : Return new list of triangles by inserting points
+        */
+        std::vector<vimcube::geometry::Triangle> insertPoint(const std::vector<vimcube::geometry::Triangle>& pieces, const vimcube::geometry::Point3d& p, const vimcube::geometry::Vector3d& normal)
+        {
+            std::vector<vimcube::geometry::Triangle> list;
+
+            std::vector<float> pieceScores;
+            float bestDist = std::numeric_limits<float>::max();
+            vimcube::geometry::Point3d bestU;
+            vimcube::geometry::Point3d bestV;
+
+            for (const auto& t : pieces)
+            {
+                std::array<vimcube::geometry::Point3d, 3> pList = { t.p0, t.p1, t.p2 };
+                for (const auto& pt : pList)
+                {
+                    if (vimcube::math::getDistance(pt, p) <= EPSILON_WELD_DISTANCE)
+                    {
+                        return pieces;
+                    }
+                }
+
+                std::array<vimcube::geometry::Point3d, 3> projectResult;
+                std::array<float, 3> dists;
+
+                // find minimum distance
+                for (size_t i = 0; i < 3; i++)
+                {
+                    // (0, 1) (1, 2) (2, 0)
+                    vimcube::geometry::Vector3d a = vimcube::math::castToVector3d(pList[i]);
+                    vimcube::geometry::Vector3d b = vimcube::math::castToVector3d(pList[(i + 1) % 3]);
+                    vimcube::geometry::Vector3d pt = vimcube::math::castToVector3d(p);
+                    float s = vimcube::math::dotProductVector3d(vimcube::math::subtractVector3d(pt, a), vimcube::math::subtractVector3d(b, a)) / vimcube::math::subtractVector3d(b, a).getSizeSquared();
+                    s = std::clamp(s, 0.0f, 1.0f);
+
+                    projectResult[i] = {a.x + s * (b.x - a.x), a.y + s * (b.y - a.y), a.z + s * (b.z - a.z)};
+                    dists[i] = vimcube::math::getDistance(p, projectResult[i]);
+                }
+
+                auto it = std::min_element(dists.begin(), dists.end());
+                float minDist = *it;
+                uint32_t idx = it - dists.begin();
+
+                if (minDist < bestDist)
+                {
+                    bestDist = minDist;
+                    bestU = pList[idx];
+                    bestV = pList[(idx + 1) % 3];
+                }
+
+                std::array<float, 3> signedDists;
+                for (size_t i = 0; i < 3; i++)
+                {
+                    signedDists[i] = orient(pList[i], pList[(i + 1) % 3], p, normal) / vimcube::math::subtractVector3d(vimcube::math::castToVector3d(pList[i]), vimcube::math::castToVector3d(pList[(i + 1) % 3])).getSize();
+                }
+                pieceScores.push_back(*std::min_element(signedDists.begin(), signedDists.end()));
+            }
+
+            if (bestDist <= EPSILON_PLANE_DISTANCE)
+            {
+                for (const auto& t : pieces)
+                {
+                    bool ok = false;
+                    std::array<vimcube::geometry::Point3d, 3> pList = { t.p0, t.p1, t.p2 };
+                    for (size_t i = 0; i < 3; i++)
+                    {
+                        if (isPointIdentical(pList[i], bestU) && isPointIdentical(pList[(i + 1) % 3], bestV))
+                        {
+                            list.push_back(vimcube::geometry::Triangle(pList[i], p, pList[(i + 2) % 3]));
+                            list.push_back(vimcube::geometry::Triangle(p, pList[(i + 1) % 3], pList[(i + 2) % 3]));
+                            ok = true;
+                            break;
+                        }
+                        else if (isPointIdentical(pList[i], bestV) && isPointIdentical(pList[(i + 1) % 3], bestU))
+                        {
+                            list.push_back(vimcube::geometry::Triangle(pList[i], p, pList[(i + 2) % 3]));
+                            list.push_back(vimcube::geometry::Triangle(p, pList[(i + 1) % 3], pList[(i + 2) % 3]));
+                            ok = true;
+                            break;
+                        }
+                    }
+                    if (!ok)
+                    {
+                        list.push_back(t);
+                    }
+                }
+                return list;
+            }
+
+            uint32_t idx = std::max_element(pieceScores.begin(), pieceScores.end()) - pieceScores.begin();
+            for (size_t k = 0; k < pieces.size(); k++)
+            {
+                if (k == idx)
+                {
+                    list.push_back(vimcube::geometry::Triangle(pieces[k].p0, pieces[k].p1, p));
+                    list.push_back(vimcube::geometry::Triangle(pieces[k].p1, pieces[k].p2, p));
+                    list.push_back(vimcube::geometry::Triangle(pieces[k].p2, pieces[k].p0, p));
+                }
+                else
+                {
+                    list.push_back(pieces[k]);
+                }
+            }
+
+            return list;
         }
 
         /*
@@ -149,17 +237,6 @@ namespace vimcube::boolean
             return faces;
         }
 
-        /*
-            Function Name : orient
-            Parameters : const vimcube::geometry::Point3d& a, const vimcube::geometry::Point3d& b, const vimcube::geometry::Point3d& c, const vimcube::geometry::Vector3d& normal
-            Return Type : float
-            Description : Check crossing
-        */
-        float orient(const vimcube::geometry::Point3d& a, const vimcube::geometry::Point3d& b, const vimcube::geometry::Point3d& c, const vimcube::geometry::Vector3d& normal)
-        {
-            // ((b-a) x (c-a)) \dot n
-            return vimcube::math::dotProductVector3d(vimcube::math::crossProductVector3d(vimcube::math::subtractVector3d(vimcube::math::castToVector3d(b), vimcube::math::castToVector3d(a)), vimcube::math::subtractVector3d(vimcube::math::castToVector3d(c), vimcube::math::castToVector3d(a))), normal);
-        }
 
         /*
             Function Name : computeCrossingEdges
@@ -485,9 +562,10 @@ namespace vimcube::boolean
         }
 
         std::vector<vimcube::geometry::Triangle> pieces;
+        vimcube::geometry::Vector3d normal = getTriangleInfoFromPoints(t.p0, t.p1, t.p2).normal;
         pieces.push_back(t);
-        pieces = insertPoint(pieces, l.start);
-        pieces = insertPoint(pieces, l.end);
+        pieces = insertPoint(pieces, l.start, normal);
+        pieces = insertPoint(pieces, l.end, normal);
 
         result.tList = pieces;
         return result;
@@ -512,6 +590,9 @@ namespace vimcube::boolean
             snapPointToTriangleEdge(l.end, t);
             if (vimcube::math::getDistance(l.start, l.end) <= EPSILON_LINE_LENGTH)
             {
+                points.push_back(l.start);
+                points.push_back(l.end);
+                k++;
                 continue;
             }
 
@@ -612,9 +693,10 @@ namespace vimcube::boolean
 
         std::vector<vimcube::geometry::Triangle> pieces;
         pieces.push_back(t);
+        vimcube::geometry::Vector3d normal = getTriangleInfoFromPoints(t.p0, t.p1, t.p2).normal;
         for (const auto& v : w.mesh.getVertices())
         {
-            pieces = insertPoint(pieces, v.position);
+            pieces = insertPoint(pieces, v.position, normal);
         }
         auto faces = convertTrianglesToFaces(pieces, w.mesh.getVertices());
         if (faces == std::nullopt)
@@ -623,7 +705,6 @@ namespace vimcube::boolean
             return result;
         }
 
-        vimcube::geometry::Vector3d normal = getTriangleInfoFromPoints(t.p0, t.p1, t.p2).normal;
         for (const auto& idxPair : idxPairList)
         {
             if(!tryEnforceEdge(*faces, w.mesh.getVertices(), idxPair, normal))

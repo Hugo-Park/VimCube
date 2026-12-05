@@ -2,6 +2,8 @@
 #include "../geometry/GeoTypes.h"
 #include "Boolean.h"
 #include "GeometryUtils.h"
+#include "MeshCleanUp.h"
+#include "MeshSplit.h"
 #include <cstdint>
 #include <vector>
 #include <cmath>
@@ -146,6 +148,12 @@ namespace vimcube::boolean
             return newMesh;
         }
 
+        /*
+            Function Name : validateMesh
+            Parameters : const vimcube::geometry::Mesh& m, const std::string& label
+            Return Type : std::string
+            Description : Test if mesh is valid
+        */
         std::string validateMesh(const vimcube::geometry::Mesh& m, const std::string& label)
         {
             if (m.getFaces().empty())
@@ -203,14 +211,28 @@ namespace vimcube::boolean
             return result;
         }
 
-        if (isSurfaceIntersecting(a, b))
+        IntersectionSegments inter = computeIntersectionSegments(a, b);
+        if (!inter.errorMessage.empty())
         {
-            result.errorMessage = "not support intersecting meshes yet";    // update later
+            result.errorMessage = inter.errorMessage;
+            return result;
+        }
+        MeshSplitResult splitA = computeMeshSplit(a, inter.linesPerFaceA);
+        if (!splitA.errorMessage.empty())
+        {
+            result.errorMessage = "a: " + splitA.errorMessage;
+            return result;
+        }
+        MeshSplitResult splitB = computeMeshSplit(b, inter.linesPerFaceB);
+        if (!splitB.errorMessage.empty())
+        {
+            result.errorMessage = "b: " + splitB.errorMessage;
             return result;
         }
 
-        std::vector<PointRelation> relationsA = classifyFacesAgainstMesh(a, b);
-        std::vector<PointRelation> relationsB = classifyFacesAgainstMesh(b, a);
+        std::vector<PointRelation> relationsA = classifyFacesAgainstMesh(splitA.mesh, b);
+        std::vector<PointRelation> relationsB = classifyFacesAgainstMesh(splitB.mesh, a);
+
         // filter UNCERTAIN cases
         for (const auto& rA : relationsA)
         {
@@ -229,7 +251,48 @@ namespace vimcube::boolean
             }
         }
 
-        result.mesh = assembleBooleanMesh(a, b, relationsA, relationsB, op);
+        vimcube::geometry::Mesh tempMesh = cleanUpMesh(assembleBooleanMesh(splitA.mesh, splitB.mesh, relationsA, relationsB, op)).mesh;
+        std::vector<bool> used(tempMesh.getVertices().size(), false);
+        for (const auto& f : tempMesh.getFaces())
+        {
+            used[f.v0] = true;
+            used[f.v1] = true;
+            used[f.v2] = true;
+        }
+        std::vector<uint32_t> newIndex(tempMesh.getVertices().size());
+        std::vector<vimcube::geometry::Vertex> cleanedVertices;
+        std::vector<vimcube::geometry::Face> cleanedFaces;
+        for (size_t i = 0; i < tempMesh.getVertices().size(); i++)
+        {
+            if (used[i])
+            {
+                newIndex[i] = cleanedVertices.size();
+                cleanedVertices.push_back(tempMesh.getVertices()[i]);
+            }
+        }
+
+        for (auto f : tempMesh.getFaces())
+        {
+            f.v0 = static_cast<uint32_t>(newIndex[f.v0]);
+            f.v1 = static_cast<uint32_t>(newIndex[f.v1]);
+            f.v2 = static_cast<uint32_t>(newIndex[f.v2]);
+            cleanedFaces.push_back(f);
+        }
+
+        result.mesh = vimcube::geometry::Mesh(cleanedFaces, cleanedVertices, std::vector<vimcube::geometry::Edge>());
+        result.mesh.setEdgesByFaces();
+
+        if (result.mesh.getFaces().empty())
+        {
+            return result;
+        }
+
+        std::string validTest = validateMesh(result.mesh, "result");
+        if (!validTest.empty())
+        {
+            result.errorMessage = validTest;
+            return result;
+        }
         return result;
     }
 }

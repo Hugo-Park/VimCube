@@ -1,6 +1,7 @@
 #include "CommandExecutor.h"
 #include "../geometry/GeoFactory.h"
 #include <cstdint>
+#include <algorithm>
 
 namespace vimcube::command_executor {
     
@@ -86,6 +87,36 @@ namespace vimcube::command_executor {
                     }
                     break;
 
+                case (command::Op::BooleanDifference):
+                case (command::Op::BooleanIntersection):
+                case (command::Op::BooleanUnion):
+                    {
+                        if (i != 0)
+                        {
+                            return ExecuteResult(false, "Boolean must be the first command", i);
+                        }
+                        if (!c.operandA.isId || !c.operandB.isId)
+                        {
+                            return ExecuteResult(false, "unsupported operand", i);
+                        }
+                        if (c.operandA.id == c.operandB.id)
+                        {
+                            return ExecuteResult(false, "identical geometries", i);
+                        }
+                        auto itA = std::find_if(app.getScene().sceneGeos.begin(), app.getScene().sceneGeos.end(), [&](const vimcube::geometry::SceneGeometry& geo) { return geo.getId() == c.operandA.id; });
+                        auto itB = std::find_if(app.getScene().sceneGeos.begin(), app.getScene().sceneGeos.end(), [&](const vimcube::geometry::SceneGeometry& geo) { return geo.getId() == c.operandB.id; });
+                        if (itA == app.getScene().sceneGeos.end())
+                        {
+                            return ExecuteResult(false, "id: " + std::to_string(c.operandA.id) + " not found", i);
+                        }
+                        if (itB == app.getScene().sceneGeos.end())
+                        {
+                            return ExecuteResult(false, "id: " + std::to_string(c.operandB.id) + " not found", i);
+                        }
+                        hasSelection = true;
+                        break;
+                    }
+
                 case (command::Op::Nothing):
                     return ExecuteResult(false, "unsupported command", i);
 
@@ -158,6 +189,11 @@ namespace vimcube::command_executor {
                     selectedGeo->getTransform().rotate(c.axis, radian);
                     break;
                 }
+
+                case (command::Op::BooleanDifference):
+                case (command::Op::BooleanIntersection):
+                case (command::Op::BooleanUnion):
+                    break;
 
                 case (command::Op::Nothing):
                     break;

@@ -4,6 +4,8 @@
 #include <array>
 #include <cctype>
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <stdexcept>
 
 namespace vimcube::command {
@@ -131,7 +133,7 @@ namespace vimcube::command {
         }
 
         /* Define error types */
-        enum class ErrorType { UNKNOWN_VERB, NUMBER_EXPECTED, AXIS_EXPECTED };
+        enum class ErrorType { UNKNOWN_VERB, NUMBER_EXPECTED, AXIS_EXPECTED, BOOLEAN_SYNTAX };
 
         /*
             Function Name : makeError
@@ -169,7 +171,237 @@ namespace vimcube::command {
                     returnResult.incomplete = true;
             }
 
+            else if (err == ErrorType::BOOLEAN_SYNTAX)
+            {
+                if (pos == input.size())
+                    returnResult.incomplete = true;
+            }
+
             return returnResult;
+        }
+
+        bool parseStatements(const std::string& input, size_t& pos, char stopChar, ParseResult& out);
+        bool parseBoolean(const std::string& input, size_t& pos, ParseResult& out)
+        {
+            pos++;
+            if (pos >= input.size())
+            {
+                out = makeError(out, input, ErrorType::BOOLEAN_SYNTAX, "kind(d/i/u) expected", pos);
+                return true;
+            }
+
+            Command cmd;
+            if (input[pos] == 'd')
+            {
+                cmd.op = Op::BooleanDifference;
+                pos++;
+            }
+            else if (input[pos] == 'i')
+            {
+                cmd.op = Op::BooleanIntersection;
+                pos++;
+            }
+            else if (input[pos] == 'u')
+            {
+                cmd.op = Op::BooleanUnion;
+                pos++;
+            }
+            else
+            {
+                out = makeError(out, input, ErrorType::BOOLEAN_SYNTAX, "kind(d/i/u) expected", pos);
+                return true;
+            }
+
+            // read operandA
+            if (pos >= input.size())
+            {
+                out = makeError(out, input, ErrorType::BOOLEAN_SYNTAX, "operand expected", pos);
+                return true;
+            }
+            else if (input[pos] >= '0' && input[pos] <= '9')
+            {
+                // parse Id
+                std::string num;
+                while (input[pos] >= '0' && input[pos] <= '9')
+                {
+                    num += input[pos];
+                    pos++;
+                }
+                cmd.operandA.isId = true;
+                try
+                {
+                    unsigned long value = std::stoul(num);
+                    if (value > std::numeric_limits<uint32_t>::max())
+                    {
+                        out = makeError(out, input, ErrorType::BOOLEAN_SYNTAX, "id is out of range", pos);
+                        return true;
+                    }
+                    cmd.operandA.id = static_cast<uint32_t>(value);
+                }
+                catch (const std::out_of_range& e)
+                {
+                    out = makeError(out, input, ErrorType::BOOLEAN_SYNTAX, "id is out of range", pos);
+                    return true;
+                }
+            }
+            else
+            {
+                ParseResult sub;
+                if(parseStatements(input, pos, '[', sub))
+                {
+                    ParseResult e(false, sub.errorMsg, sub.errorPos);
+                    e.incomplete = sub.incomplete;
+                    e.partialCommands = std::move(out.commands);
+                    out = std::move(e);
+                    return true;
+                }
+                if (sub.commands.empty())
+                {
+                    out = makeError(out, input, ErrorType::BOOLEAN_SYNTAX, "operand expected", pos);
+                    return true;
+                }
+                cmd.operandA.commands = std::move(sub.commands);
+                cmd.operandA.isId = false;
+            }
+
+            // parse bracket '['
+            if (pos >= input.size())
+            {
+                out = makeError(out, input, ErrorType::BOOLEAN_SYNTAX, "'[' expected", pos);
+                return true;
+            }
+            if (input[pos] == '[')
+            {
+                pos++;
+            }
+            else
+            {
+                out = makeError(out, input, ErrorType::BOOLEAN_SYNTAX, "'[' expected", pos);
+                return true;
+            }
+
+            // read operandB
+            if (pos >= input.size())
+            {
+                out = makeError(out, input, ErrorType::BOOLEAN_SYNTAX, "operand expected", pos);
+                return true;
+            }
+            else if (input[pos] >= '0' && input[pos] <= '9')
+            {
+                // parse Id
+                std::string num;
+                while (input[pos] >= '0' && input[pos] <= '9')
+                {
+                    num += input[pos];
+                    pos++;
+                }
+                cmd.operandB.isId = true;
+                try
+                {
+                    unsigned long value = std::stoul(num);
+                    if (value > std::numeric_limits<uint32_t>::max())
+                    {
+                        out = makeError(out, input, ErrorType::BOOLEAN_SYNTAX, "id is out of range", pos);
+                        return true;
+                    }
+                    cmd.operandB.id = static_cast<uint32_t>(value);
+                }
+                catch (const std::out_of_range& e)
+                {
+                    out = makeError(out, input, ErrorType::BOOLEAN_SYNTAX, "id is out of range", pos);
+                    return true;
+                }
+            }
+            else
+            {
+                ParseResult sub;
+                if(parseStatements(input, pos, ']', sub))
+                {
+                    ParseResult e(false, sub.errorMsg, sub.errorPos);
+                    e.incomplete = sub.incomplete;
+                    e.partialCommands = std::move(out.commands);
+                    out = std::move(e);
+                    return true;
+                }
+                if (sub.commands.empty())
+                {
+                    out = makeError(out, input, ErrorType::BOOLEAN_SYNTAX, "operand expected", pos);
+                    return true;
+                }
+                cmd.operandB.commands = std::move(sub.commands);
+                cmd.operandB.isId = false;
+            }
+
+            // parse bracket ']'
+            if (pos >= input.size())
+            {
+                out = makeError(out, input, ErrorType::BOOLEAN_SYNTAX, "']' expected", pos);
+                return true;
+            }
+            if (input[pos] == ']')
+            {
+                pos++;
+            }
+            else
+            {
+                out = makeError(out, input, ErrorType::BOOLEAN_SYNTAX, "']' expected", pos);
+                return true;
+            }
+
+            out.commands.push_back(std::move(cmd));
+            return false;
+        }
+
+        bool parseStatements(const std::string& input, size_t& pos, char stopChar, ParseResult& out)
+        {
+            while (pos < input.size() && input[pos] != stopChar)
+            {
+                if (input[pos] == 'b')
+                {
+                    if(parseBoolean(input, pos, out))
+                        return true;
+                }
+                else
+                {
+                    const Verb* v = findVerb(input, pos);
+                    if (v == nullptr)
+                    {
+                        out = makeError(out, input, ErrorType::UNKNOWN_VERB, "unknown verb", pos);
+                        return true;
+                    }
+
+                    Command cmd;
+                    cmd.op = v->op;
+
+                    pos += v->name.size();
+
+                    if (v->needsValue)
+                    {
+                        if(!readNumber(input, pos, cmd.value))
+                        {
+                            out = makeError(out, input, ErrorType::NUMBER_EXPECTED, "number expected", pos);
+                            return true;
+                        }
+                    }
+
+                    if (v->needsAxis)
+                    {
+                        if (!readAxis(input[pos], cmd.axis))
+                        {
+                            out = makeError(out, input, ErrorType::AXIS_EXPECTED, "axis(x/y/z) expected", pos);
+                            return true;
+                        }
+                        pos++;
+                    }
+                    out.commands.push_back(cmd);
+                }
+            }
+
+            if (stopChar != '\0' && pos >= input.size())
+            {
+                return false;
+            }
+            return false;
         }
     }
 
@@ -184,32 +416,9 @@ namespace vimcube::command {
         ParseResult result;
         size_t pos = 0;
 
-        while (pos < input.size())
+        if(parseStatements(input, pos, '\0', result))
         {
-            const Verb* v = findVerb(input, pos);
-            if (v == nullptr)
-            {
-                return makeError(result, input, ErrorType::UNKNOWN_VERB, "unknown verb", pos);
-            }
-
-            Command cmd;
-            cmd.op = v->op;
-
-            pos += v->name.size();
-
-            if (v->needsValue)
-            {
-                if(!readNumber(input, pos, cmd.value))
-                    return makeError(result, input, ErrorType::NUMBER_EXPECTED, "number expected", pos);
-            }
-
-            if (v->needsAxis)
-            {
-                if (!readAxis(input[pos], cmd.axis))
-                    return makeError(result, input, ErrorType::AXIS_EXPECTED, "axis(x/y/z) expected", pos);
-                pos++;
-            }
-            result.commands.push_back(cmd);
+            return result;
         }
 
         result.ok = true;
@@ -224,6 +433,10 @@ namespace vimcube::command {
     */
     VerbType classifyVerbStart(const char c)
     {
+        if (c == 'b')
+        {
+            return VerbType::BOOLEAN;
+        }
         auto it = std::find_if(verbTable.begin(), verbTable.end(), [c](const Verb& v){ return c == v.name[0];});
         if (it == verbTable.end())
             return VerbType::NONE;
@@ -240,6 +453,10 @@ namespace vimcube::command {
             case (Op::Rotate):
             case (Op::Delete):
                 return VerbType::EDIT;
+            case (Op::BooleanDifference):
+            case (Op::BooleanIntersection):
+            case (Op::BooleanUnion):
+                return VerbType::BOOLEAN;
 
             case (Op::Nothing):
                 return VerbType::NONE;

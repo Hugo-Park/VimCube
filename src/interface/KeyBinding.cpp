@@ -136,6 +136,16 @@ namespace vimcube::interface {
                 }
             }
 
+            else if (type == vimcube::command::VerbType::BOOLEAN)
+            {
+                // do not need to select geometry
+                app->saveSnapshot();
+                this->sequenceBuffer.append(c);
+                this->app->setAppMode(AppMode::SEQUENCE);
+                updatePreview();
+                return true;
+            }
+
             else if (type == vimcube::command::VerbType::NONE)
             {
                 auto it = keyBindingMap.find(c);
@@ -245,6 +255,6 @@ namespace vimcube::interface {
     */
     bool KeyBinding::checkCharacter(const char c)
     {
-        return (vimcube::command::classifyVerbStart(c) != vimcube::command::VerbType::NONE || c == '+' || c == '-' || c == '.' || c == 'x' || c == 'y' || c == 'z' || ('0' <= c && c <= '9'));
+        return (vimcube::command::classifyVerbStart(c) != vimcube::command::VerbType::NONE || c == '+' || c == '-' || c == '.' || c == 'x' || c == 'y' || c == 'z' || c == 'd' || c == 'i' || c == 'u' || c == '[' || c == ']' || ('0' <= c && c <= '9'));
     }
 }

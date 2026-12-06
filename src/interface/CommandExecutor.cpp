@@ -1,7 +1,12 @@
 #include "CommandExecutor.h"
 #include "../geometry/GeoFactory.h"
+#include "../boolean/WorldMesh.h"
+#include "../boolean/MeshCleanUp.h"
+#include "../boolean/MeshBoolean.h"
+#include "VimCubeApp.h"
 #include <cstdint>
 #include <algorithm>
+#include <optional>
 
 namespace vimcube::command_executor {
     
@@ -129,6 +134,56 @@ namespace vimcube::command_executor {
         }
     }
 
+    namespace
+    {
+        /*
+            Function Name : executeBoolean
+            Parameters : interface::VimCubeApp& app, const vimcube::command::Command& c, const vimcube::boolean::BooleanOp& op, size_t& i
+            Return Type : std::optional<ExecuteResult>
+            Description : Execute boolean operation
+        */
+        std::optional<ExecuteResult> executeBoolean(interface::VimCubeApp& app, const vimcube::command::Command& c, const vimcube::boolean::BooleanOp& op, size_t& i)
+        {
+
+            const auto& sgeos = app.getScene().sceneGeos;
+            auto itA = std::find_if(sgeos.begin(), sgeos.end(), [&](const vimcube::geometry::SceneGeometry& geo) { return geo.getId() == c.operandA.id; });
+            auto itB = std::find_if(sgeos.begin(), sgeos.end(), [&](const vimcube::geometry::SceneGeometry& geo) { return geo.getId() == c.operandB.id; });
+
+            const auto& a = *itA;
+            const auto& b = *itB;
+            vimcube::boolean::WorldMeshResult wA = vimcube::boolean::convertToWorldMesh(a.getMesh(), a.getTransform());
+            if (!wA.errorMessage.empty())
+            {
+                return ExecuteResult(false, wA.errorMessage, i);
+            }
+
+            vimcube::boolean::WorldMeshResult wB = vimcube::boolean::convertToWorldMesh(b.getMesh(), b.getTransform());
+            if (!wB.errorMessage.empty())
+            {
+                return ExecuteResult(false, wB.errorMessage, i);
+            }
+
+            vimcube::boolean::CleanUpResult cA = vimcube::boolean::cleanUpMesh(wA.mesh);
+            vimcube::boolean::CleanUpResult cB = vimcube::boolean::cleanUpMesh(wB.mesh);
+
+            vimcube::boolean::BooleanResult bR = vimcube::boolean::computeMeshBoolean(cA.mesh, cB.mesh, op);
+            if (!bR.errorMessage.empty())
+            {
+                return ExecuteResult(false, bR.errorMessage, i);
+            }
+
+            if (bR.mesh.getFaces().empty())
+            {
+                return ExecuteResult(false, "Boolean result is empty", i);
+            }
+
+            app.removeGeoFromScene(c.operandA.id);
+            app.removeGeoFromScene(c.operandB.id);
+            app.selectGeo(app.addGeoToScene(bR.mesh), false);
+            return std::nullopt;
+        }
+    }
+
     /*
         Function Name : execute
         Parameters : interface::VimCubeApp& app, const std::vector<vimcube::command::Command>& cmd
@@ -141,6 +196,7 @@ namespace vimcube::command_executor {
         if(!result.ok)
             return result;
 
+        size_t i = 0;
         for (auto& c : cmd)
         {
             switch (c.op)
@@ -191,9 +247,32 @@ namespace vimcube::command_executor {
                 }
 
                 case (command::Op::BooleanDifference):
-                case (command::Op::BooleanIntersection):
-                case (command::Op::BooleanUnion):
+                {
+                    std::optional<ExecuteResult> r = executeBoolean(app, c, vimcube::boolean::BooleanOp::DIFFERENCE, i);
+                    if (r != std::nullopt)
+                    {
+                        return *r;
+                    }
                     break;
+                }
+                case (command::Op::BooleanIntersection):
+                {
+                    std::optional<ExecuteResult> r = executeBoolean(app, c, vimcube::boolean::BooleanOp::INTERSECTION, i);
+                    if (r != std::nullopt)
+                    {
+                        return *r;
+                    }
+                    break;
+                }
+                case (command::Op::BooleanUnion):
+                {
+                    std::optional<ExecuteResult> r = executeBoolean(app, c, vimcube::boolean::BooleanOp::UNION, i);
+                    if (r != std::nullopt)
+                    {
+                        return *r;
+                    }
+                    break;
+                }
 
                 case (command::Op::Nothing):
                     break;
@@ -201,6 +280,7 @@ namespace vimcube::command_executor {
                 case (command::Op::Delete):
                     break;
             }
+            i++;
         }
         return ExecuteResult(true);
     }

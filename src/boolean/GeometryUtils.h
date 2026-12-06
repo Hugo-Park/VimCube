@@ -3,6 +3,7 @@
 #include "../geometry/GeoTypes.h"
 #include "../geometry/Mesh.h"
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace vimcube::boolean
@@ -70,5 +71,7 @@ namespace vimcube::boolean
     IntersectionSegments computeIntersectionSegments(const vimcube::geometry::Mesh& a, const vimcube::geometry::Mesh& b);
 
     TriangleLocationResult classifyPointInTriangle(const vimcube::geometry::Point3d& p, const vimcube::geometry::Triangle& t);
+
+    std::optional<uint32_t> snapPointToTriangleEdge(vimcube::geometry::Point3d& p, const vimcube::geometry::Triangle& t);
 }
 #endif

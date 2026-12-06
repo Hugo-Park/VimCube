@@ -531,4 +531,38 @@ namespace vimcube::boolean
         }
         return result;
     }
+
+    /*
+        Function Name : snapPointToTriangleEdge
+        Parameters : vimcube::geometry::Point3d& p, const vimcube::geometry::Triangle& t
+        Return Type : std::optional<uint32_t>
+        Description : Snap point to one of edge of triangle
+    */
+    std::optional<uint32_t> snapPointToTriangleEdge(vimcube::geometry::Point3d& p, const vimcube::geometry::Triangle& t)
+    {
+        std::array<vimcube::geometry::Point3d, 3> pList = {t.p0, t.p1, t.p2};
+        std::array<vimcube::geometry::Point3d, 3> projectResult;
+        std::array<float, 3> dists;
+
+        for (size_t i = 0; i < 3; i++)
+        {
+            vimcube::geometry::Vector3d a = vimcube::math::castToVector3d(pList[i]);
+            vimcube::geometry::Vector3d b = vimcube::math::castToVector3d(pList[(i + 1) % 3]);
+            vimcube::geometry::Vector3d pt = vimcube::math::castToVector3d(p);
+            float s = vimcube::math::dotProductVector3d(vimcube::math::subtractVector3d(pt, a), vimcube::math::subtractVector3d(b, a)) / vimcube::math::subtractVector3d(b, a).getSizeSquared();
+            s = std::clamp(s, 0.0f, 1.0f);
+
+            projectResult[i] = {a.x + s * (b.x - a.x), a.y + s * (b.y - a.y), a.z + s * (b.z - a.z)};
+            dists[i] = vimcube::math::getDistance(p, projectResult[i]);
+        }
+
+        auto it = std::min_element(dists.begin(), dists.end());
+        float minDist = *it;
+        if (minDist <= EPSILON_WELD_DISTANCE)
+        {
+            p = projectResult[it - dists.begin()];
+            return it - dists.begin();
+        }
+        return std::nullopt;
+    }
 }

@@ -1,5 +1,8 @@
 #include "MeshSplit.h"
+#include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <array>
 #include "Boolean.h"
 #include "GeometryUtils.h"
 #include "MeshCleanUp.h"
@@ -83,18 +86,57 @@ namespace vimcube::boolean
             tList.push_back(getTriangleFromFace(m, f));
         }
 
+        auto extra = newLinesPerFace;
         std::vector<vimcube::geometry::Triangle> tListSorted;
         size_t i = 0;
         for (const auto& t : tList)
         {
-            uint32_t num = linesPerFace[i].size();
+            for (const auto& l : newLinesPerFace[i])
+            {
+                for (auto& p : std::array<vimcube::geometry::Point3d, 2>{l.start, l.end})
+                {
+                    std::optional<uint32_t> snappedIdx = snapPointToTriangleEdge(p, t);
+                    if (snappedIdx == std::nullopt)
+                    {
+                        continue;
+                    }
+
+                    std::array<uint32_t, 3> idsI = {m.getFaces()[i].v0, m.getFaces()[i].v1, m.getFaces()[i].v2};
+                    uint32_t u = idsI[*snappedIdx];
+                    uint32_t v = idsI[(*snappedIdx + 1) % 3];
+
+                    for (size_t j = 0; j < m.getFaces().size(); j++)
+                    {
+                        if (i == j) continue;
+                        std::array<uint32_t, 3> idsJ = {m.getFaces()[j].v0, m.getFaces()[j].v1, m.getFaces()[j].v2};
+                        for (size_t k = 0; k < 3; k++)
+                        {
+                            if (idsJ[k] == u && idsJ[(k + 1) % 3] == v)
+                            {
+                                extra[j].push_back(vimcube::geometry::Line3d(p, p));
+                            }
+                            else if (idsJ[k] == v && idsJ[(k + 1) % 3] == u)
+                            {
+                                extra[j].push_back(vimcube::geometry::Line3d(p, p));
+                            }
+                        }
+                    }
+                }
+            }
+            i++;
+        }
+
+        i = 0;
+        for (const auto& t : tList)
+        {
+            uint32_t num = extra[i].size();
             if (num == 0)
             {
                 tListSorted.push_back(t);
             }
             else
             {
-                TriangleSplitResult r = computeTriangleSplit(t, newLinesPerFace[i]);
+                TriangleSplitResult r = computeTriangleSplit(t, extra[i]);
                 if (!r.errorMessage.empty())
                 {
                     result.errorMessage = r.errorMessage;

@@ -21,7 +21,7 @@ namespace vimcube::interface {
             return RunnerResult(false, errMsg);
         }
 
-        vimcube::command_executor::ExecuteResult exeResult = vimcube::command_executor::execute(app, parseResult.commands);
+        vimcube::command_executor::ExecuteResult exeResult = vimcube::command_executor::execute(app, parseResult.commands, true);
         if (!exeResult.ok)
         {
             std::string errMsg = "[Execute Error] " + exeResult.errorMsg + " at " + std::to_string(exeResult.errorIndex);

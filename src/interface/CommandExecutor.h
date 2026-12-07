@@ -20,6 +20,6 @@ namespace vimcube::command_executor{
         ExecuteResult(bool ok) : ok(ok) {}
     };
 
-    ExecuteResult execute(interface::VimCubeApp& app, const std::vector<vimcube::command::Command>& cmd);
+    ExecuteResult execute(interface::VimCubeApp& app, const std::vector<vimcube::command::Command>& cmd, bool allowSequenceOperand = false);
 }
 #endif

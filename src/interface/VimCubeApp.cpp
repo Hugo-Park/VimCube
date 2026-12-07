@@ -220,6 +220,7 @@ namespace vimcube::interface {
         };
 
         style.insert = false; // for blinking block cursor
+        style.multiline = false;
 
         // Create input box
         auto inputBox = Input(&commandInput, style);

@@ -177,9 +177,21 @@ namespace vimcube::command_executor {
                 return ExecuteResult(false, "Boolean result is empty", i);
             }
 
+            std::string opKind;
+            switch (op)
+            {
+                case (vimcube::boolean::BooleanOp::DIFFERENCE):
+                    opKind = "bd";
+                case (vimcube::boolean::BooleanOp::INTERSECTION):
+                    opKind = "bi";
+                case (vimcube::boolean::BooleanOp::UNION):
+                    opKind = "bu";
+            }
+            std::string newSequence = opKind + a.getSequenceRecord() + "[" + b.getSequenceRecord() + "]";
             app.removeGeoFromScene(c.operandA.id);
             app.removeGeoFromScene(c.operandB.id);
             app.selectGeo(app.addGeoToScene(bR.mesh), false);
+            app.getSelectedGeo()->appendSequenceRecord(newSequence);
             return std::nullopt;
         }
     }

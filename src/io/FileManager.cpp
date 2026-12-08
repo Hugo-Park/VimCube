@@ -10,6 +10,7 @@
 #include <cctype>
 #include <nlohmann/json.hpp>
 #include "../command/CommandParser.h"
+#include "nlohmann/json_fwd.hpp"
 
 namespace vimcube::file
 {
@@ -19,8 +20,8 @@ namespace vimcube::file
 
         /*
             Function Name : opToString
-            Parameters : -
-            Return Type : const vimcube::command::Op op
+            Parameters : const vimcube::command::Op op
+            Return Type : std::string
             Description : Convert Op enum class to string
         */
         std::string opToString(const vimcube::command::Op op)
@@ -39,6 +40,12 @@ namespace vimcube::file
                     return "ScaleUniform";
                 case vimcube::command::Op::Rotate:
                     return "Rotate";
+                case vimcube::command::Op::BooleanDifference:
+                    return "BooleanDifference";
+                case vimcube::command::Op::BooleanIntersection:
+                    return "BooleanIntersection";
+                case vimcube::command::Op::BooleanUnion:
+                    return "BooleanUnion";
                 case vimcube::command::Op::Nothing:
                     return "Nothing";
                 case vimcube::command::Op::Delete:
@@ -95,6 +102,40 @@ namespace vimcube::file
                 return FILE_FORMAT::JSON;
             else
                 return FILE_FORMAT::UNKNOWN;
+        }
+
+        /*
+            Function Name : commandParseJson
+            Parameters : const std::vector<vimcube::command::Command>& cmds
+            Return Type : nlohmann::ordered_json
+            Description : Save commands to json
+        */
+        nlohmann::ordered_json commandParseJson(const std::vector<vimcube::command::Command>& cmds)
+        {
+            nlohmann::ordered_json commandsArr = nlohmann::ordered_json::array();
+
+            for (size_t i = 0; i < cmds.size(); i++)
+            {
+                vimcube::command::Command cmd = cmds.at(i);
+                nlohmann::ordered_json commandObj = nlohmann::ordered_json::object();
+                commandObj["step"] = i;
+                commandObj["op"] = opToString(cmd.op);
+                if (vimcube::command::getIsAxisNeeded(cmd.op))
+                {
+                    commandObj["axis"] = axisToString(cmd.axis);
+                }
+                if (vimcube::command::getIsValueNeeded(cmd.op))
+                {
+                    commandObj["value"] = cmd.value;
+                }
+                if (cmd.op == vimcube::command::Op::BooleanDifference || cmd.op == vimcube::command::Op::BooleanIntersection || cmd.op == vimcube::command::Op::BooleanUnion)
+                {
+                    commandObj["operand_a"] = commandParseJson(cmd.operandA.commands);
+                    commandObj["operand_b"] = commandParseJson(cmd.operandB.commands);
+                }
+                commandsArr.push_back(commandObj);
+            }
+            return commandsArr;
         }
     }
 
@@ -247,6 +288,7 @@ namespace vimcube::file
                     result.errMsg = std::string("JSON write error: no commands") + "(Geo ID : " + std::to_string(g.getId()) + ")";
                     return result;
                 }
+                /*
                 for (size_t i = 0; i < parsed.commands.size(); i++)
                 {
                     vimcube::command::Command cmd = parsed.commands.at(i);
@@ -263,7 +305,8 @@ namespace vimcube::file
                     }
                     commandsArr.push_back(commandObj);
                 }
-                infoObj["commands"] = commandsArr;
+                */
+                infoObj["commands"] = commandParseJson(parsed.commands);
             }
             else
             {

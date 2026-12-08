@@ -53,6 +53,7 @@ namespace vimcube::interface {
         }; // This Camera object will exist until the program ends
 
         bool isFocusMode = false;
+        bool isXrayMode = false;
 
         vimcube::file::FileManager fileManager;
         std::string openFileName;
@@ -103,6 +104,10 @@ namespace vimcube::interface {
         bool getIsFocusMode() const;
         void setFocusMode(const bool b);
         void focusOnSelected();
+
+        bool getIsXrayMode() const;
+        void setXrayMode(const bool b);
+
         std::string getCurrentMode() const;
 
         vimcube::geometry::Scene& getScene();

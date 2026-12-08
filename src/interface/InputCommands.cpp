@@ -272,6 +272,12 @@ namespace vimcube::interface {
             else vimCube.setFocusMode(true);
         });
 
+        this->insertItemToMap("x", [&](const std::vector<std::string>& args) {
+
+            if (vimCube.getIsXrayMode()) vimCube.setXrayMode(false);
+            else vimCube.setXrayMode(true);
+        });
+
         /*
             Syntax: o
             Description : Reset camera position

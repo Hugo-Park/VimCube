@@ -324,6 +324,14 @@ namespace vimcube::interface {
                 vimcube::geo_draw::draw(obj.getTransform().getModelMatrix(), this->mainCamera, obj.getMesh(), c, obj.getIsSelected() ? ftxui::Color(ftxui::Color::Yellow1) : ftxui::Color::White);
             }
 
+            if (this->isXrayMode)
+            {
+                for (auto& obj : this->scene.sceneGeos)
+                {
+                    vimcube::geo_draw::draw(obj.getTransform().getModelMatrix(), this->mainCamera, obj.getMesh().getVertices()[0].position, c, std::to_string(obj.getId()), obj.getIsSelected() ? ftxui::Color(ftxui::Color::Yellow1) : ftxui::Color::LightGreenBis );
+                }
+            }
+
             // Canvas for axis screen
             auto x = ftxui::Canvas(terminalSize.dimx * 0.15, terminalSize.dimx * 0.15);
 
@@ -843,6 +851,28 @@ namespace vimcube::interface {
     }
 
     /*
+        Function Name : getIsXrayMode
+        Parameters : -
+        Return Type : bool
+        Description : Return isXrayMode
+    */
+    bool VimCubeApp::getIsXrayMode() const
+    {
+        return this->isXrayMode;
+    }
+
+    /*
+        Function Name : setXrayMode
+        Parameters : const bool b
+        Return Type : void
+        Description : Set isXrayMode
+    */
+    void VimCubeApp::setXrayMode(const bool b)
+    {
+        this->isXrayMode = b;
+    }
+
+    /*
         Function Name : focusOnSelected
         Parameters : -
         Return Type : void
@@ -883,14 +913,22 @@ namespace vimcube::interface {
     */
     std::string VimCubeApp::getCurrentMode() const
     {
+        std::string viewMode = "";
+        if (this->isFocusMode)
+        {
+            viewMode += "[FOCUS] ";
+        }
+        if (this->isXrayMode)
+        {
+            viewMode += "[X-RAY] ";
+        }
+
         if (this->appMode == AppMode::COMMAND)
-            return "-- COMMAND --";
+            return viewMode + "-- COMMAND --";
         else if (this->appMode == AppMode::SEQUENCE)
-            return "-- SEQUENCE --";
-        else if (this->isFocusMode)
-            return "-- FOCUS --";
+            return viewMode + "-- SEQUENCE --";
         else
-            return "-- NORMAL --";
+            return viewMode + "-- NORMAL --";
     }
 
     vimcube::geometry::Scene& VimCubeApp::getScene()
@@ -995,6 +1033,7 @@ namespace vimcube::interface {
         this->mainCamera.resetCamera();
         this->savedScene = {};
         this->isFocusMode = false;
+        this->isXrayMode = false;
         this->keyBinding.reset();
         this->inputCommands.reset();
         this->commandInput.clear();

@@ -183,4 +183,23 @@ namespace vimcube::geo_draw {
             i++;
         }
     }
+
+    /*
+        Function Name : draw 
+        Parameters : const vimcube::math::Matrix4by4& modelMatrix, vimcube::camera::Camera& camera, const vimcube::geometry::Point3d& pt, ftxui::Canvas& canvas, std::string str, std::vector<ftxui::Color> colors
+        Return Type : void
+        Description : Draw text object
+    */
+    void draw(const vimcube::math::Matrix4by4& modelMatrix, vimcube::camera::Camera& camera, const vimcube::geometry::Point3d& pt, ftxui::Canvas& canvas, std::string str, ftxui::Color color)
+    {
+        vimcube::geometry::Point2d point = camera.projectToCanvas(modelMatrix, pt, canvas.width(), canvas.height());
+        int screenX = static_cast<int>(point.x);
+        int screenY = static_cast<int>(point.y);
+
+        canvas.DrawText(screenX, screenY, str, [&] (ftxui::Cell& cell) {
+                cell.bold = true;
+                cell.background_color = ftxui::Color::GrayDark;
+                cell.foreground_color = color;
+        });
+    }
 }

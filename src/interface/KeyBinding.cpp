@@ -89,6 +89,8 @@ namespace vimcube::interface {
                         appendStr = appendStr.substr(idx + 1);
                     }
                     app->getSelectedGeo()->appendSequenceRecord(appendStr);
+                    app->pushToUndoStack(*app->getSavedScene());
+                    app->emptyRedoStack();
                     app->discardSnapshot();
                     app->clearSelectGeo();
                     this->sequenceBuffer.clear();
@@ -114,6 +116,11 @@ namespace vimcube::interface {
         // In normal mode
         else if (this->app->getAppMode() == AppMode::NORMAL)
         {
+            if (event == ftxui::Event::CtrlR)
+            {
+                app->redo();
+            }
+
             if (!event.is_character())
                 return false;
             std::string c = event.character();
@@ -213,6 +220,8 @@ namespace vimcube::interface {
         // Zoom in and out normal
         this->insertKeyToMap("a", [&]() { vimCube.getCamera().zoomIn(0.005f); });
         this->insertKeyToMap("s", [&]() { vimCube.getCamera().zoomOut(0.005f); });
+
+        this->insertKeyToMap("u", [&]() { vimCube.undo(); });
     }
 
     /*

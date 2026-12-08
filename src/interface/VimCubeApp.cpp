@@ -438,6 +438,13 @@ namespace vimcube::interface {
                 this->appMode = AppMode::NORMAL;
             }
 
+            // CtrlR = redo
+            if (event == Event::CtrlR && this->appMode == AppMode::NORMAL)
+            {
+                keyBinding.runKeyBinding(event);
+                return true;
+            }
+
             // insert string if it has a colon(:) in first character
             if (event.is_character())
             {
@@ -696,6 +703,53 @@ namespace vimcube::interface {
         this->savedScene.reset();
     }
 
+    void VimCubeApp::pushToUndoStack(const vimcube::geometry::Scene& s)
+    {
+        this->undoStack.push_back(s);
+        if (this->undoStack.size() >= UNDO_LIMIT)
+        {
+            this->undoStack.pop_front();
+        }
+    }
+
+    void VimCubeApp::pushToRedoStack(const vimcube::geometry::Scene& s)
+    {
+        this->redoStack.push_back(s);
+    }
+
+    void VimCubeApp::emptyUndoStack()
+    {
+        this->undoStack.clear();
+    }
+
+    void VimCubeApp::emptyRedoStack()
+    {
+        this->redoStack.clear();
+    }
+
+    void VimCubeApp::undo()
+    {
+        if (this->undoStack.empty()) return;
+        pushToRedoStack(this->scene);
+        this->scene = this->undoStack.back();
+        this->undoStack.pop_back();
+        clearSelectGeo();
+    }
+
+    void VimCubeApp::redo()
+    {
+        if (this->redoStack.empty()) return;
+        pushToUndoStack(this->scene);
+        this->scene = this->redoStack.back();
+        this->redoStack.pop_back();
+        clearSelectGeo();
+    }
+
+    std::optional<vimcube::geometry::Scene> VimCubeApp::getSavedScene() const
+    {
+        return this->savedScene;
+    }
+
     /*
         Function Name : getHasAxisIndicator
         Parameters : -
@@ -948,5 +1002,7 @@ namespace vimcube::interface {
         this->appMessage.clear();
         this->openFileName.clear();
         this->panelIndex = 0;
+        emptyUndoStack();
+        emptyRedoStack();
     }
 }

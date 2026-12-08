@@ -193,8 +193,8 @@ namespace vimcube::interface {
         });
 
         /*
-            Syntax: d <id>
-            Description : Delete geometry by id
+            Syntax: d <id>(optional)
+            Description : Delete geometry by id or delete selected geometry
         */
         this->insertItemToMap("d", [&](const std::vector<std::string>& args) { 
 
@@ -203,33 +203,42 @@ namespace vimcube::interface {
             if (!args.empty()) {
                 try {
                     id = std::stoi(args[0]);
+                    auto it = std::find_if(vimCube.getScene().sceneGeos.begin(), vimCube.getScene().sceneGeos.end(), [&] (const vimcube::geometry::SceneGeometry& geo) { return geo.getId() == id; });
+                    if (it == vimCube.getScene().sceneGeos.end()) return;
+                    
+                    vimCube.pushToUndoStack(vimCube.getScene());
+                    vimCube.emptyRedoStack();
+                    vimCube.removeGeoFromScene(id);
                 }
 
                 catch (const std::invalid_argument& e) {
                     return;
                 }
+
+                catch (const std::out_of_range& e) {
+                    return;
+                }
             }
-            vimCube.removeGeoFromScene(id);
-        });
-
-        /*
-            Syntax: d
-            Description : Delete selected geometry
-        */
-        this->insertItemToMap("d", [&](const std::vector<std::string>& args) { 
-
-            if (vimCube.getSelectedGeo() != nullptr)
+            else
             {
-                vimCube.removeGeoFromScene(vimCube.getSelectedGeo()->getId());
+                if (vimCube.getSelectedGeo() != nullptr)
+                {
+                    vimCube.pushToUndoStack(vimCube.getScene());
+                    vimCube.emptyRedoStack();
+                    vimCube.removeGeoFromScene(vimCube.getSelectedGeo()->getId());
+                }
             }
         });
-        
+
         /*
             Syntax: dall
             Description : Delete all geometry
         */
         this->insertItemToMap("dall", [&](const std::vector<std::string>& args) { 
 
+            if (vimCube.getScene().sceneGeos.empty()) return;
+            vimCube.pushToUndoStack(vimCube.getScene());
+            vimCube.emptyRedoStack();
             vimCube.removeAllGeoFromScene();
         });
 

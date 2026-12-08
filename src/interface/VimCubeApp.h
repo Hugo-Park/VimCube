@@ -10,6 +10,7 @@
 #include <vector>
 #include <cstdint>
 #include <optional>
+#include <deque>
 #include "../geometry/SceneGeometry.h"
 #include "../geometry/Scene.h"
 #include "../render/Camera.h"
@@ -21,6 +22,8 @@
 namespace vimcube::interface {
 
     enum class AppMode { NORMAL, SEQUENCE, COMMAND };
+
+    static constexpr uint32_t UNDO_LIMIT = 100;
 
     class VimCubeApp
     {
@@ -39,6 +42,9 @@ namespace vimcube::interface {
 
         vimcube::geometry::Scene scene;
         std::optional<vimcube::geometry::Scene> savedScene;
+
+        std::deque<vimcube::geometry::Scene> undoStack;
+        std::deque<vimcube::geometry::Scene> redoStack;
 
         vimcube::camera::Camera mainCamera{
             vimcube::camera::ProjectionMode::ISOMETRIC,
@@ -75,6 +81,16 @@ namespace vimcube::interface {
         void saveSnapshot();
         void restoreSnapshot();
         void discardSnapshot();
+
+        void pushToUndoStack(const vimcube::geometry::Scene& s);
+        void pushToRedoStack(const vimcube::geometry::Scene& s);
+        void emptyUndoStack();
+        void emptyRedoStack();
+
+        void undo();
+        void redo();
+
+        std::optional<vimcube::geometry::Scene> getSavedScene() const;
 
         bool getHasAxisIndicator() const;
         void setHasAxisIndicator(const bool b);

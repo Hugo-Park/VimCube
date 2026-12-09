@@ -286,6 +286,27 @@ namespace vimcube::interface {
 
             vimCube.getCamera().resetCamera();
         });
+
+        this->insertItemToMap("umax", [&](const std::vector<std::string>& args) {
+
+            uint32_t max = 0;
+            if (!args.empty()) {
+                try {
+                    max = std::stoi(args[0]);
+                }
+
+                catch (const std::invalid_argument& e) {
+                    vimCube.setAppMessage("1 ~ " + std::to_string(UNDO_MAXIMUM) + " allowed");
+                    return;
+                }
+
+                catch (const std::out_of_range& e) {
+                    vimCube.setAppMessage("1 ~ " + std::to_string(UNDO_MAXIMUM) + " allowed");
+                    return;
+                }
+                vimCube.setUndoMaxLimit(max);
+            }
+        });
     }
 
     /*

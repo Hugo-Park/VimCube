@@ -23,7 +23,7 @@ namespace vimcube::interface {
 
     enum class AppMode { NORMAL, SEQUENCE, COMMAND };
 
-    static constexpr uint32_t UNDO_LIMIT = 100;
+    static constexpr uint32_t UNDO_MAXIMUM = 100;
 
     class VimCubeApp
     {
@@ -45,6 +45,7 @@ namespace vimcube::interface {
 
         std::deque<vimcube::geometry::Scene> undoStack;
         std::deque<vimcube::geometry::Scene> redoStack;
+        uint32_t undoMaxLimit = 50;
 
         vimcube::camera::Camera mainCamera{
             vimcube::camera::ProjectionMode::ISOMETRIC,
@@ -90,6 +91,7 @@ namespace vimcube::interface {
 
         void undo();
         void redo();
+        void setUndoMaxLimit(uint32_t max);
 
         std::optional<vimcube::geometry::Scene> getSavedScene() const;
 

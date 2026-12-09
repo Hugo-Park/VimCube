@@ -711,30 +711,60 @@ namespace vimcube::interface {
         this->savedScene.reset();
     }
 
+    /*
+        Function Name : pushToUndoStack
+        Parameters : const vimcube::geometry::Scene& s
+        Return Type : void
+        Description : Push scene to undo stack
+    */
     void VimCubeApp::pushToUndoStack(const vimcube::geometry::Scene& s)
     {
         this->undoStack.push_back(s);
-        if (this->undoStack.size() >= UNDO_LIMIT)
+        if (this->undoStack.size() > this->undoMaxLimit)
         {
             this->undoStack.pop_front();
         }
     }
 
+    /*
+        Function Name : pushToRedoStack
+        Parameters : const vimcube::geometry::Scene& s
+        Return Type : void
+        Description : Push scene to redo stack
+    */
     void VimCubeApp::pushToRedoStack(const vimcube::geometry::Scene& s)
     {
         this->redoStack.push_back(s);
     }
 
+    /*
+        Function Name : emptyUndoStack
+        Parameters : -
+        Return Type : void
+        Description : Empty undo stack
+    */
     void VimCubeApp::emptyUndoStack()
     {
         this->undoStack.clear();
     }
 
+    /*
+        Function Name : emptyRedoStack
+        Parameters : -
+        Return Type : void
+        Description : Empty redo stack
+    */
     void VimCubeApp::emptyRedoStack()
     {
         this->redoStack.clear();
     }
 
+    /*
+        Function Name : undo
+        Parameters : -
+        Return Type : void
+        Description : Excute undo
+    */
     void VimCubeApp::undo()
     {
         if (this->undoStack.empty()) return;
@@ -744,6 +774,12 @@ namespace vimcube::interface {
         clearSelectGeo();
     }
 
+    /*
+        Function Name : redo
+        Parameters : -
+        Return Type : void
+        Description : Excute redo
+    */
     void VimCubeApp::redo()
     {
         if (this->redoStack.empty()) return;
@@ -753,6 +789,33 @@ namespace vimcube::interface {
         clearSelectGeo();
     }
 
+    /*
+        Function Name : setUndoMaxLimit
+        Parameters : uint32_t max
+        Return Type : void
+        Description : Set undoMaxLimit
+    */
+    void VimCubeApp::setUndoMaxLimit(uint32_t max)
+    {
+        if (max <= UNDO_MAXIMUM && max > 0)
+        {
+            this->undoMaxLimit = max;
+            this->appMessage = "Set undo limit to " + std::to_string(max);
+            while (this->undoStack.size() > this->undoMaxLimit)
+            {
+                this->undoStack.pop_front();
+            }
+            return;
+        }
+        this->appMessage = "1 ~ " + std::to_string(UNDO_MAXIMUM) + " allowed";
+    }
+
+    /*
+        Function Name : getSavedScene
+        Parameters : -
+        Return Type : std::optional<vimcube::geometry::Scene>
+        Description : Return savedScene
+    */
     std::optional<vimcube::geometry::Scene> VimCubeApp::getSavedScene() const
     {
         return this->savedScene;
@@ -1041,6 +1104,7 @@ namespace vimcube::interface {
         this->appMessage.clear();
         this->openFileName.clear();
         this->panelIndex = 0;
+        this->undoMaxLimit = 50;
         emptyUndoStack();
         emptyRedoStack();
     }

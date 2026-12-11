@@ -287,6 +287,10 @@ namespace vimcube::interface {
             vimCube.getCamera().resetCamera();
         });
 
+        /*
+            Syntax: umax
+            Description : Set undo maximum limit
+        */
         this->insertItemToMap("umax", [&](const std::vector<std::string>& args) {
 
             uint32_t max = 0;
@@ -305,6 +309,83 @@ namespace vimcube::interface {
                     return;
                 }
                 vimCube.setUndoMaxLimit(max);
+                vimCube.setAppMessage("Set undo maximum to " + args[0]);
+            }
+        });
+
+        /*
+            Syntax: b
+            Description : Toggle Bank menu
+        */
+        this->insertItemToMap("b", [&](const std::vector<std::string>& args) {
+            vimCube.setIsBankFocused(true);
+            vimCube.clearSelectGeo();
+        });
+
+        /*
+            Syntax: bs
+            Description : Save to bank
+        */
+        this->insertItemToMap("bs", [&](const std::vector<std::string>& args) {
+
+            auto geo = vimCube.getSelectedGeo();
+            if (geo == nullptr)
+            {
+                vimCube.setAppMessage("Select geometry to save to the bank");
+                return;
+            }
+
+            if (!args.empty())
+            {
+                try {
+                    // save as nickname
+                    if (!vimCube.getAppBank().insertToBank(args[0], geo->getSequenceRecord()))
+                        vimCube.setAppMessage("Bank is full");
+                    return;
+                }
+
+                catch (const std::invalid_argument& e) {
+                    return;
+                }
+            }
+            else if (args.empty())
+            {
+                // save as ID
+                if (!vimCube.getAppBank().insertToBank(std::to_string(geo->getId()), geo->getSequenceRecord()))
+                    vimCube.setAppMessage("Bank is full");
+                return;
+            }
+        });
+
+        /*
+            Syntax: umax
+            Description : Set undo maximum limit
+        */
+        this->insertItemToMap("bmax", [&](const std::vector<std::string>& args) {
+
+            uint32_t max = 0;
+            if (!args.empty()) {
+                try {
+                    max = std::stoi(args[0]);
+                }
+
+                catch (const std::invalid_argument& e) {
+                    vimCube.setAppMessage("1 ~ " + std::to_string(vimcube::bank::BANK_MAXIMUM) + " allowed");
+                    return;
+                }
+
+                catch (const std::out_of_range& e) {
+                    vimCube.setAppMessage("1 ~ " + std::to_string(vimcube::bank::BANK_MAXIMUM) + " allowed");
+                    return;
+                }
+
+                if (max > vimCube.getAppBank().getMaxBankLimit())
+                {
+                    vimCube.setAppMessage("1 ~ " + std::to_string(vimcube::bank::BANK_MAXIMUM) + " allowed");
+                    return;
+                }
+                vimCube.getAppBank().setMaxBankLimit(max);
+                vimCube.setAppMessage("Set bank maximum to " + args[0]);
             }
         });
     }

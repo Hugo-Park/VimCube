@@ -15,6 +15,7 @@
 #include "../geometry/Scene.h"
 #include "../render/Camera.h"
 #include "../io/FileManager.h"
+#include "../utility/Bank.h"
 #include "KeyBinding.h"
 #include "InputCommands.h"
 #include "SequenceRunner.h"
@@ -60,6 +61,11 @@ namespace vimcube::interface {
         std::string openFileName;
 
         std::string appMessage;
+
+        vimcube::bank::Bank appBank;
+        bool isBankFocused = false;
+        std::vector<std::string> bankList;
+        int bankSelected = 0;
 
     public:
         VimCubeApp();
@@ -116,6 +122,10 @@ namespace vimcube::interface {
         void setNextId(uint32_t id);
 
         vimcube::file::FileManager& getFileManager();
+
+        vimcube::bank::Bank& getAppBank();
+        bool getIsBankFocused() const;
+        void setIsBankFocused(const bool b);
 
         RunnerResult applyLoadedGeometries(const std::vector<vimcube::file::GeometryRecord>& records);
 

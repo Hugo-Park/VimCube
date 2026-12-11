@@ -127,7 +127,7 @@ namespace vimcube::interface {
 
         option2.insert = false; // for blinking block cursor
         option2.multiline = false; // for unknown error
-                                   //
+
         auto inputBox2 = Input(&this->openFileName, "insert file name...", option2); // file path input box
         auto rightMenu = Menu(&entries, &selected, option);
         auto container = ftxui::Container::Tab({rightMenu, inputBox2}, &panelIndex);
@@ -224,7 +224,32 @@ namespace vimcube::interface {
 
         // Create input box
         auto inputBox = Input(&commandInput, style);
-        auto rightShell = Renderer(inputBox, [=] {
+
+        // generate Bank menu
+        MenuOption bankMenuOption;
+        bankMenuOption.on_enter = [&] {
+            if (static_cast<size_t>(this->bankSelected) < this->bankList.size())
+            {
+                vimcube::geometry::Scene tempScene = this->scene;
+                // this->clearSelectGeo();
+                RunnerResult r = runSequence(*this, this->appBank.getAllGenecode()[this->bankSelected]);
+                if (!r.ok)
+                {
+                    this->scene = tempScene;
+                    this->appMessage = r.errorMsg;
+                    return;
+                }
+                this->getSelectedGeo()->appendSequenceRecord(this->appBank.getAllGenecode()[this->bankSelected]);
+                this->pushToUndoStack(tempScene);
+                this->emptyRedoStack();
+            }
+            return;
+        };
+
+        auto bankMenu = Menu(&bankList, &bankSelected, bankMenuOption);
+        auto container = Container::Vertical({inputBox, bankMenu});
+
+        auto rightShell = Renderer(container, [=] {
 
         // Compute file size
         std::string fileSizeStr = "0.0B";
@@ -246,12 +271,29 @@ namespace vimcube::interface {
         else ss << 0.0 << "B";
         fileSizeStr = ss.str();
 
+        // refresh bankList
+        this->bankList.clear();
+        for (const auto& [n, g] : this->appBank.getDictionary())
+        {
+            this->bankList.push_back(n + " | " + g);
+        }
+        this->isBankFocused ? bankMenu->TakeFocus() : inputBox->TakeFocus();
+
         return vbox({
 
-            // First Box
+            // First Box (BANK)
+            (this->bankList.empty() ? 
+            text("No Saved Bank") | color(ftxui::Color::GrayDark) :
+
             vbox ({
-                paragraph("TEST"),
-            }) | size(HEIGHT, EQUAL, ftxui::Terminal::Size().dimy / 3 - 1),
+                hbox ({
+                    text("$$$") | (this->isBankFocused ? color(ftxui::Color::Yellow) : color(ftxui::Color::White)),
+                    filler(),
+                    text(std::to_string(this->bankSelected + 1) + '/' + std::to_string(this->bankList.size())) | color(ftxui::Color::GrayDark),
+                }),
+                bankMenu->Render(),
+                })
+            ) | size(HEIGHT, EQUAL, ftxui::Terminal::Size().dimy / 3 - 1),
             separator(),
 
             // Second Box
@@ -324,11 +366,12 @@ namespace vimcube::interface {
                 vimcube::geo_draw::draw(obj.getTransform().getModelMatrix(), this->mainCamera, obj.getMesh(), c, obj.getIsSelected() ? ftxui::Color(ftxui::Color::Yellow1) : ftxui::Color::White);
             }
 
+            // Draw Id for X-RAY mode
             if (this->isXrayMode)
             {
                 for (auto& obj : this->scene.sceneGeos)
                 {
-                    vimcube::geo_draw::draw(obj.getTransform().getModelMatrix(), this->mainCamera, obj.getMesh().getVertices()[0].position, c, std::to_string(obj.getId()), obj.getIsSelected() ? ftxui::Color(ftxui::Color::Yellow1) : ftxui::Color::LightGreenBis );
+                    vimcube::geo_draw::draw(obj.getTransform().getModelMatrix(), this->mainCamera, obj.getMesh().getVertices()[0].position, c, std::to_string(obj.getId()), obj.getIsSelected() ? ftxui::Color(ftxui::Color::Yellow1) : ftxui::Color::Red3Bis );
                 }
             }
 
@@ -390,7 +433,7 @@ namespace vimcube::interface {
         });
 
         // return CatchEvent()
-        return CatchEvent(mainLayout, [this](Event event) {
+        return CatchEvent(mainLayout, [this, bankMenu](Event event) {
             
             if (event.is_character())
             {
@@ -401,6 +444,31 @@ namespace vimcube::interface {
             {
                 keyBinding.runKeyBinding(event);
                 return true;
+            }
+
+            // Bank event handling
+            if (this->isBankFocused)
+            {
+                if (event == Event::Escape)
+                {
+                    this->isBankFocused = false;
+                    return true;
+                }
+                else if (event == Event::Character(':'))
+                    return true;
+                else if (event == Event::Delete || event == Event::Backspace)
+                {
+                    if (this->bankSelected >= this->bankList.size()) return false;
+                    std::string name = this->appBank.getAllNickname()[this->bankSelected];
+                    this->appBank.deleteItem(name);
+                    if (this->bankSelected >= this->bankList.size()) this->bankSelected--;
+                    return true;
+                }
+                else
+                {
+                    bankMenu->OnEvent(event);
+                    return true;
+                }
             }
 
             if (event == Event::Character(':') && this->appMode == AppMode::NORMAL)
@@ -990,6 +1058,8 @@ namespace vimcube::interface {
             return viewMode + "-- COMMAND --";
         else if (this->appMode == AppMode::SEQUENCE)
             return viewMode + "-- SEQUENCE --";
+        else if (this->isBankFocused)
+            return viewMode + "-- BANK --";
         else
             return viewMode + "-- NORMAL --";
     }
@@ -1019,6 +1089,39 @@ namespace vimcube::interface {
     vimcube::file::FileManager& VimCubeApp::getFileManager()
     {
         return this->fileManager;
+    }
+
+    /*
+        Function Name : getAppBank
+        Parameters : -
+        Return Type : vimcube::bank::Bank&
+        Description : Get appBank
+    */
+    vimcube::bank::Bank& VimCubeApp::getAppBank()
+    {
+        return this->appBank;
+    }
+
+    /*
+        Function Name : getIsBankFocused
+        Parameters : -
+        Return Type : bool
+        Description : Get isBankFocused
+    */
+    bool VimCubeApp::getIsBankFocused() const
+    {
+        return this->isBankFocused;
+    }
+
+    /*
+        Function Name : setIsBankFocused
+        Parameters : const bool b
+        Return Type : void
+        Description : Set isBankFocused
+    */
+    void VimCubeApp::setIsBankFocused(const bool b)
+    {
+        this->isBankFocused = b;
     }
 
     /*
@@ -1105,6 +1208,9 @@ namespace vimcube::interface {
         this->openFileName.clear();
         this->panelIndex = 0;
         this->undoMaxLimit = 50;
+        this->appBank.clearBank();
+        this->isBankFocused = false;
+        this->bankSelected = 0;
         emptyUndoStack();
         emptyRedoStack();
     }

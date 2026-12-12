@@ -136,7 +136,7 @@ namespace vimcube::interface {
         auto leftComponent = Renderer([&] {
             return vbox ({
                 text("VimCube") | bold | center,
-                separator(),
+                separatorDashed(),
                 text("Fast & Minimal Tool for Modeling") | dim | center,
             }) | borderEmpty | center | flex;
         });
@@ -148,13 +148,13 @@ namespace vimcube::interface {
             int leftWidth = width * 0.8;
             int rightWidth = width * 0.2;
             return hbox ({
-                leftComponent->Render() | borderLight | size(WIDTH, EQUAL, leftWidth) | flex,
+                leftComponent->Render() | borderDashed | size(WIDTH, EQUAL, leftWidth) | flex,
                 (this->panelIndex == 0 ? 
                 rightMenu->Render() : 
                 vbox ({
                     rightMenu->Render(),
                     container->Render()
-                })) | borderLight | size(WIDTH, EQUAL, rightWidth) | flex
+                })) | borderDashed | size(WIDTH, EQUAL, rightWidth) | flex
             }) | flex;
         });
 
@@ -294,7 +294,7 @@ namespace vimcube::interface {
                 bankMenu->Render(),
                 })
             ) | size(HEIGHT, EQUAL, ftxui::Terminal::Size().dimy / 3 - 1),
-            separator(),
+            separatorDashed(),
 
             // Second Box
             (this->getSelectedGeo() == nullptr ? 
@@ -332,12 +332,12 @@ namespace vimcube::interface {
                 })
             })
             ) | size(HEIGHT, EQUAL, ftxui::Terminal::Size().dimy / 3 - 1),
-            separator(),
+            separatorDashed(),
 
             // Third box
             paragraph(this->appMode == AppMode::SEQUENCE ? keyBinding.getStatusMessage() : this->appMessage) | color(Color::LightGreenBis) | size(HEIGHT, EQUAL, ftxui::Terminal::Size().dimy / 3 - 2),    // FOR ERROR PRINT
             (commandInput.empty() ? text(this->keyBinding.printKeyBuffer()) | bold | color(Color::Yellow1) : inputBox->Render()) | size(HEIGHT, EQUAL, 2)
-            }) | borderLight;
+            }) | borderDashed;
         });
 
         // Render right canvas
@@ -391,13 +391,13 @@ namespace vimcube::interface {
                 auto bottomOffset = emptyElement() | size(HEIGHT, EQUAL, 1);
 
                 return vbox ({
-                    dbox({ canvas(std::move(c)) | center | borderLight, 
+                    dbox({ canvas(std::move(c)) | center | borderDashed, 
                         vbox({ filler(), 
                                 hbox({ leftOffset,
                                 canvas(std::move(x)) 
                                 | size(WIDTH, EQUAL, terminalSize.dimx * 0.15 / 2) 
                                 | size(HEIGHT, EQUAL, terminalSize.dimx * 0.15 / 4) 
-                                | borderLight | color(Color::GrayDark)}),
+                                | borderDashed | color(Color::GrayDark)}),
                                 bottomOffset
                         })
                     }),
@@ -410,7 +410,7 @@ namespace vimcube::interface {
             }
             else 
                 return vbox ({
-                    canvas(std::move(c)) | center | borderLight,
+                    canvas(std::move(c)) | center | borderDashed,
                     hbox ({
                         text(this->fileManager.getFilePath()) | size(HEIGHT, EQUAL, 2),
                         filler(),

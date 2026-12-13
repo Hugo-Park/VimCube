@@ -10,6 +10,7 @@
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/color.hpp>
 #include <ftxui/screen/terminal.hpp>
+#include "../command/CommandParser.h"
 #include "../geometry/GeoFactory.h"
 #include "../render/GeoDraw.h"
 #include "../interface/InputCommands.h"
@@ -239,7 +240,7 @@ namespace vimcube::interface {
                     this->appMessage = r.errorMsg;
                     return;
                 }
-                this->getSelectedGeo()->appendSequenceRecord(this->appBank.getAllGenecode()[this->bankSelected]);
+                this->getSelectedGeo()->appendSequenceRecord(vimcube::command::getAppendRecord(this->appBank.getAllGenecode()[this->bankSelected]));
                 this->pushToUndoStack(tempScene);
                 this->emptyRedoStack();
             }
@@ -503,6 +504,21 @@ namespace vimcube::interface {
                 if (this->appMode == AppMode::NORMAL || this->isFocusMode)
                 {
                     deselectGeo();
+                    return true;
+                }
+                return false;
+            }
+
+            // DEL = delete geometry (fn + backspace on Mac)
+            if (event == Event::Delete)
+            {
+                if (this->appMode == AppMode::NORMAL)
+                {
+                    vimcube::geometry::SceneGeometry* ptr = this->getSelectedGeo();
+                    if (ptr == nullptr) return false;
+                    this->pushToUndoStack(this->getScene());
+                    this->emptyRedoStack();
+                    this->removeGeoFromScene(ptr->getId());
                     return true;
                 }
                 return false;
@@ -1151,7 +1167,7 @@ namespace vimcube::interface {
                 this->resetApp();
                 return result;
             }
-            this->scene.sceneGeos.at(i).appendSequenceRecord(sequenceRecord);
+            this->scene.sceneGeos.at(i).appendSequenceRecord(vimcube::command::getAppendRecord(sequenceRecord));
             this->clearSelectGeo();
             maxId = std::max(maxId, r.id);
             i++;

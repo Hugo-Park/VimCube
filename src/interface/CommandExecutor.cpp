@@ -24,7 +24,7 @@ namespace vimcube::command_executor {
             Return Type : ExecuteResult
             Description : Check pre-conditions of all commands
         */
-        ExecuteResult check(interface::VimCubeApp& app, const std::vector<vimcube::command::Command>& cmd, bool allowSequenceOperand)
+        ExecuteResult check(interface::VimCubeApp& app, const std::vector<vimcube::command::Command>& cmd)
         {
             bool hasSelection = app.getSelectedGeo() != nullptr;
             size_t i = 0;
@@ -101,28 +101,28 @@ namespace vimcube::command_executor {
                         {
                             return ExecuteResult(false, "Boolean must be the first command", i);
                         }
-                        if (allowSequenceOperand && !c.operandA.isId && !c.operandB.isId)
+                        if (c.operandA.isId)
                         {
-                            hasSelection = true;
-                            break;
+                            auto itA = std::find_if(app.getScene().sceneGeos.begin(), app.getScene().sceneGeos.end(), [&](const vimcube::geometry::SceneGeometry& geo) { return geo.getId() == c.operandA.id; });
+                            if (itA == app.getScene().sceneGeos.end())
+                            {
+                                return ExecuteResult(false, "id: " + std::to_string(c.operandA.id) + " not found", i);
+                            }
                         }
-                        if (!c.operandA.isId || !c.operandB.isId)
+                        if (c.operandB.isId)
                         {
-                            return ExecuteResult(false, "unsupported operand", i);
+                            auto itB = std::find_if(app.getScene().sceneGeos.begin(), app.getScene().sceneGeos.end(), [&](const vimcube::geometry::SceneGeometry& geo) { return geo.getId() == c.operandB.id; });
+                            if (itB == app.getScene().sceneGeos.end())
+                            {
+                                return ExecuteResult(false, "id: " + std::to_string(c.operandB.id) + " not found", i);
+                            }
                         }
-                        if (c.operandA.id == c.operandB.id)
+                        if (c.operandA.isId && c.operandB.isId)
                         {
-                            return ExecuteResult(false, "identical geometries", i);
-                        }
-                        auto itA = std::find_if(app.getScene().sceneGeos.begin(), app.getScene().sceneGeos.end(), [&](const vimcube::geometry::SceneGeometry& geo) { return geo.getId() == c.operandA.id; });
-                        auto itB = std::find_if(app.getScene().sceneGeos.begin(), app.getScene().sceneGeos.end(), [&](const vimcube::geometry::SceneGeometry& geo) { return geo.getId() == c.operandB.id; });
-                        if (itA == app.getScene().sceneGeos.end())
-                        {
-                            return ExecuteResult(false, "id: " + std::to_string(c.operandA.id) + " not found", i);
-                        }
-                        if (itB == app.getScene().sceneGeos.end())
-                        {
-                            return ExecuteResult(false, "id: " + std::to_string(c.operandB.id) + " not found", i);
+                            if (c.operandA.id == c.operandB.id)
+                            {
+                                return ExecuteResult(false, "Identical geometries", i);
+                            }
                         }
                         hasSelection = true;
                         break;
@@ -184,6 +184,7 @@ namespace vimcube::command_executor {
         {
             vimcube::geometry::Mesh mesh;
             vimcube::geometry::Transform transform;
+            std::string record;
             std::string errorMessage;
         };
 
@@ -335,24 +336,44 @@ namespace vimcube::command_executor {
         */
         std::optional<ExecuteResult> executeBoolean(interface::VimCubeApp& app, const vimcube::command::Command& c, const vimcube::boolean::BooleanOp& op, size_t& i)
         {
-            if (!c.operandA.isId)
-            {
-                SequenceResult r = computeSequenceGeometry(std::vector<vimcube::command::Command>{c});
-                if (!r.errorMessage.empty())
-                {
-                    return ExecuteResult(false, r.errorMessage, i);
-                }
-                app.selectGeo(app.addGeoToScene(r.mesh), false);
-                return std::nullopt;
-            }
             const auto& sgeos = app.getScene().sceneGeos;
-            auto itA = std::find_if(sgeos.begin(), sgeos.end(), [&](const vimcube::geometry::SceneGeometry& geo) { return geo.getId() == c.operandA.id; });
-            auto itB = std::find_if(sgeos.begin(), sgeos.end(), [&](const vimcube::geometry::SceneGeometry& geo) { return geo.getId() == c.operandB.id; });
-
-            const auto& a = *itA;
-            const auto& b = *itB;
-
-            auto computeResult = computeOperandBoolean(a, b, op);
+            SequenceResult rA;
+            SequenceResult rB;
+            if (c.operandA.isId)
+            {
+                auto itA = std::find_if(sgeos.begin(), sgeos.end(), [&](const vimcube::geometry::SceneGeometry& geo) { return geo.getId() == c.operandA.id; });
+                const auto& a = *itA;
+                rA.mesh = a.getMesh();
+                rA.transform = a.getTransform();
+                rA.record = a.getSequenceRecord();
+            }
+            else
+            {
+                rA = computeSequenceGeometry(c.operandA.commands);
+                if (!rA.errorMessage.empty())
+                {
+                    return ExecuteResult(false, rA.errorMessage, i);
+                }
+                rA.record = c.operandA.source;
+            }
+            if (c.operandB.isId)
+            {
+                auto itB = std::find_if(sgeos.begin(), sgeos.end(), [&](const vimcube::geometry::SceneGeometry& geo) { return geo.getId() == c.operandB.id; });
+                const auto& b = *itB;
+                rB.mesh = b.getMesh();
+                rB.transform = b.getTransform();
+                rB.record = b.getSequenceRecord();
+            }
+            else
+            {
+                rB = computeSequenceGeometry(c.operandB.commands);
+                if (!rB.errorMessage.empty())
+                {
+                    return ExecuteResult(false, rB.errorMessage, i);
+                }
+                rB.record = c.operandB.source;
+            }
+            auto computeResult = computeOperandBoolean(vimcube::geometry::SceneGeometry{0, rA.mesh, rA.transform}, vimcube::geometry::SceneGeometry{0, rB.mesh, rB.transform}, op);
             if (!computeResult.errorMessage.empty())
             {
                 return ExecuteResult(false, computeResult.errorMessage, i);
@@ -377,9 +398,11 @@ namespace vimcube::command_executor {
                     break;
                 }
             }
-            std::string newSequence = opKind + a.getSequenceRecord() + "[" + b.getSequenceRecord() + "]";
-            app.removeGeoFromScene(c.operandA.id);
-            app.removeGeoFromScene(c.operandB.id);
+            std::string newSequence = opKind + rA.record + "[" + rB.record + "]";
+            if (c.operandA.isId)
+                app.removeGeoFromScene(c.operandA.id);
+            if (c.operandB.isId)
+                app.removeGeoFromScene(c.operandB.id);
             app.selectGeo(app.addGeoToScene(computeResult.mesh), false);
             app.getSelectedGeo()->appendSequenceRecord(newSequence);
             return std::nullopt;
@@ -388,13 +411,13 @@ namespace vimcube::command_executor {
 
     /*
         Function Name : execute
-        Parameters : interface::VimCubeApp& app, const std::vector<vimcube::command::Command>& cmd, bool allowSequenceOperand
+        Parameters : interface::VimCubeApp& app, const std::vector<vimcube::command::Command>& cmd
         Return Type : ExecuteResult
         Description : Excute commands
     */
-    ExecuteResult execute(interface::VimCubeApp& app, const std::vector<vimcube::command::Command>& cmd, bool allowSequenceOperand)
+    ExecuteResult execute(interface::VimCubeApp& app, const std::vector<vimcube::command::Command>& cmd)
     {
-        ExecuteResult result = check(app, cmd, allowSequenceOperand);
+        ExecuteResult result = check(app, cmd);
         if(!result.ok)
             return result;
 

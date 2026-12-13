@@ -21,6 +21,7 @@ namespace vimcube::command {
     };
 
     ParseResult parse(const std::string& input);
+    std::string getAppendRecord(const std::string& input);
 
     VerbType classifyVerbStart(const char c);
     bool getIsAxisNeeded(const vimcube::command::Op op);

@@ -247,6 +247,7 @@ namespace vimcube::command {
             else
             {
                 ParseResult sub;
+                size_t tempPos = pos;
                 if(parseStatements(input, pos, '[', sub))
                 {
                     ParseResult e(false, sub.errorMsg, sub.errorPos);
@@ -261,6 +262,7 @@ namespace vimcube::command {
                     return true;
                 }
                 cmd.operandA.commands = std::move(sub.commands);
+                cmd.operandA.source = input.substr(tempPos, pos - tempPos);
                 cmd.operandA.isId = false;
             }
 
@@ -315,6 +317,7 @@ namespace vimcube::command {
             else
             {
                 ParseResult sub;
+                size_t tempPos = pos;
                 if(parseStatements(input, pos, ']', sub))
                 {
                     ParseResult e(false, sub.errorMsg, sub.errorPos);
@@ -329,6 +332,7 @@ namespace vimcube::command {
                     return true;
                 }
                 cmd.operandB.commands = std::move(sub.commands);
+                cmd.operandB.source = input.substr(tempPos, pos - tempPos);
                 cmd.operandB.isId = false;
             }
 
@@ -348,6 +352,7 @@ namespace vimcube::command {
                 return true;
             }
 
+            cmd.endPos = pos;
             out.commands.push_back(std::move(cmd));
             return false;
         }
@@ -423,6 +428,25 @@ namespace vimcube::command {
 
         result.ok = true;
         return result;
+    }
+
+    /*
+        Function Name : getAppendRecord
+        Parameters : const std::string& input
+        Return Type : std::string
+        Description : Return sequence record to append safely
+    */
+    std::string getAppendRecord(const std::string& input)
+    {
+        ParseResult r = parse(input);
+        if (!r.commands.empty())
+        {
+            if (r.commands[0].op == Op::BooleanDifference || r.commands[0].op == Op::BooleanIntersection || r.commands[0].op == Op::BooleanUnion)
+            {
+                return input.substr(r.commands[0].endPos);
+            }
+        }
+        return input;
     }
 
     /*

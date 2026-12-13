@@ -81,14 +81,7 @@ namespace vimcube::interface {
                     return true;
                 if (app->getSelectedGeo() != nullptr)
                 {
-                    std::string appendStr = this->sequenceBuffer;
-                    // check boolean operation
-                    if (appendStr[0] == 'b')
-                    {
-                        size_t idx = appendStr.find(']');
-                        appendStr = appendStr.substr(idx + 1);
-                    }
-                    app->getSelectedGeo()->appendSequenceRecord(appendStr);
+                    app->getSelectedGeo()->appendSequenceRecord(vimcube::command::getAppendRecord(sequenceBuffer));
                     app->pushToUndoStack(*app->getSavedScene());
                     app->emptyRedoStack();
                     app->discardSnapshot();

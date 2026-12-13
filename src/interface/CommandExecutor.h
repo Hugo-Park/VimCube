@@ -7,7 +7,7 @@
 #include "VimCubeApp.h"
 #include "../command/Command.h"
 
-namespace vimcube::command_executor{
+namespace vimcube::command_executor {
 
     struct ExecuteResult
     {
@@ -20,6 +20,6 @@ namespace vimcube::command_executor{
         ExecuteResult(bool ok) : ok(ok) {}
     };
 
-    ExecuteResult execute(interface::VimCubeApp& app, const std::vector<vimcube::command::Command>& cmd, bool allowSequenceOperand = false);
+    ExecuteResult execute(interface::VimCubeApp& app, const std::vector<vimcube::command::Command>& cmd);
 }
 #endif

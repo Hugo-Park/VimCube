@@ -16,6 +16,7 @@ namespace vimcube::command {
         bool isId = false;
         uint32_t id = 0;
         std::vector<Command> commands;
+        std::string source;
     };
 
     struct Command
@@ -25,6 +26,7 @@ namespace vimcube::command {
         float value = 0.0f;
         Operand operandA;
         Operand operandB;
+        size_t endPos = 0;
     };
 
 }

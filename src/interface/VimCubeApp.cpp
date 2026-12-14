@@ -1161,6 +1161,17 @@ namespace vimcube::interface {
         {
             this->setNextId(r.id);
             const std::string& sequenceRecord = r.sequenceRecord;
+
+            vimcube::command::ParseResult p = vimcube::command::parse(sequenceRecord);
+            if (p.commands[0].op == vimcube::command::Op::BooleanDifference || p.commands[0].op == vimcube::command::Op::BooleanIntersection || p.commands[0].op == vimcube::command::Op::BooleanUnion)
+            {
+                if (p.commands[0].operandA.isId || p.commands[0].operandB.isId)
+                {
+                    this->resetApp();
+                    return RunnerResult{false};
+                }
+            }
+
             RunnerResult result = runSequence(*this, sequenceRecord);
             if (!result.ok)
             {

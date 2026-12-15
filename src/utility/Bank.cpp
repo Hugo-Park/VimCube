@@ -1,4 +1,5 @@
 #include "Bank.h"
+#include <stdexcept>
 
 namespace vimcube::bank
 {

@@ -35,6 +35,11 @@ bubdc1w4xw4yw4.6zm2.3z[c1w3.2xw3.2yw4.8zm3.1z][bdc1w2xw0.8yw2.6zm2.67xm2.43z[c1w
 bububububuc1w9xw4yw1.6zm1.76z[c1w4.6xw3.43yw1.8zm-0.67xm3.11z][p1.05w0.5zr90xr33ym-2.83xm-2.09ym1.07z][p1.14w0.5zr90xr33ym-2.91xm2.03ym1.06z][p1.03w0.5zr90xr2ym2.97xm-2.04ym1.14z][p1.13w0.5zr90xr8ym2.85xm2.09ym1.11z];
 ```
 
+### Christmas Tree
+```text
+bububububububububububububuc1w1.14xw1.15yw1.98zm0.93z[p3.72w0.4zr24zm2.75z][p2.88w0.4zr27zm4.55z][p2.09w0.4zr27zm6.04z][p1.36w0.4zr38zm7.26z][c1w1.66xw0.4yw1.73zm8.13z][c1w1.71xw0.37yw1.74zr44ym8.14z][p0.42m2.79xm2.35ym2.39z][p0.42m-3.37xm-1.21ym2.27z][p0.42m-1.42xm2.49ym4.25z][p0.42m1.45xm-2.49ym4.36z][p0.42m1.93xm0.73ym5.88z][p0.42m-1.85xm-1.08ym5.9z][p0.42m-0.41xm1.24ym7.19z];
+```
+
 ### Snowman
 ```text
 bubububup2.4m2.2z[p1.7r7zm5.4z][p1.15r13zm7.7z][c1w2.4xw2.4yw0.3zm8.55z][c1w1.5xw1.5yw1.5zm9.3z];

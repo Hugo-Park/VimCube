@@ -6,6 +6,13 @@
 
 ![puppy-demo](demo-images/puppy-demo.mov)
 
+## Install
+
+### linux-amd64 / darwin-arm64(macOS)
+```bash
+curl -fsSL https://raw.githubusercontent.com/Hugo-Park/VimCube/main/install.sh | sh
+```
+
 ## Example Codes
 
 You can copy and paste these gene codes for test.
